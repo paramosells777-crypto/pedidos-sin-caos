@@ -5,11 +5,11 @@ import { Restaurante } from "../nucleo/pedidos.js";
 import { herramientas, historial, instrucciones } from "../nucleo/agente.js";
 const T = "x", a = (h) => () => new Date(`2026-12-23T${h}:00-06:00`), nuevo = (c = cfg, h = "10:00") => new Restaurante(c, undefined, a(h));
 const ultimo = (r) => r.chat(T).mensajes.at(-1).texto;
-const lleno = (r, d = {}) => { r.recibir(T, "hola"); r.agregar(T, [{ id: "torta-cubana", cantidad: 2 }]); r.datos(T, { nombre: "Ana", punto: "hospital 48", pago: "efectivo", paga_con: 500, ...d }); };
+const lleno = (r, d = {}) => { r.recibir(T, "hola"); r.agregar(T, [{ id: "torta-cubana", cantidad: 2 }]); r.datos(T, { nombre: "Ana", punto: "puerta 48", pago: "efectivo", paga_con: 500, ...d }); };
 
 test("menú completo y sin ids repetidos", () => {
   const n = Object.values(cfg.menu).flat().length;
-  assert.equal(n, 63); assert.equal(nuevo().productos.size, n);
+  assert.equal(n, 65); assert.equal(nuevo().productos.size, n);
 });
 test("total y cambio los calcula el código", () => { const r = nuevo(); lleno(r); r.enviarResumen(T); assert.match(ultimo(r), /Total: \$200[\s\S]*cambio \$300/); });
 test("exige opciones y no agrega a medias", () => {
@@ -40,13 +40,13 @@ test("transferencia espera a que una persona vea el depósito", () => {
   r.comprobante(T); assert.equal(r.estado.pedidos[0].estado, "por_verificar");
   assert.throws(() => r.listo("P-101")); r.depositoRecibido("P-101"); r.listo("P-101");
 });
-test("el viaje avisa solo a los de ese hospital, una vez", () => {
+test("el viaje avisa solo a los de esa puerta, una vez", () => {
   const r = nuevo();
-  for (const [t, e] of [["a", "Hospital 48"], ["b", "Hospital 48"], ["c", "Hospital T1"]]) {
+  for (const [t, e] of [["a", "Puerta 48"], ["b", "Puerta 48"], ["c", "Puerta T1"]]) {
     r.agregar(t, [{ id: "flan", cantidad: 1 }]); r.datos(t, { nombre: t, punto: e, pago: "efectivo", paga_con: 50 });
     r.enviarResumen(t); r.confirmar(t, r.borrador(t).version); r.listo(r.activos(t)[0].folio);
   }
-  r.salir("Hospital 48"); r.yaCasi("Hospital 48"); r.yaCasi("Hospital 48");
+  r.salir("Puerta 48"); r.yaCasi("Puerta 48"); r.yaCasi("Puerta 48");
   const avisos = (t) => r.chat(t).mensajes.filter((m) => /Ve saliendo/.test(m.texto)).length;
   assert.deepEqual(["a", "b", "c"].map(avisos), [1, 1, 0]); assert.equal(r.activos("c")[0].estado, "listo");
 });
@@ -66,7 +66,14 @@ test("respeta el horario de León", () => {
     if (!ok) assert.throws(() => r.enviarResumen(T), /cerrado/);
   }
 });
-test("guarda la puerta y la borra si cambia de hospital", () => {
-  const r = nuevo(); lleno(r, { referencia: "Urgencias" }); r.enviarResumen(T); assert.match(ultimo(r), /Hospital 48, Urgencias/);
-  r.datos(T, { punto: "Hospital 51" }); assert.equal(r.ver(T).referencia, null);
+test("guarda la seña y la borra si cambia de puerta", () => {
+  const r = nuevo(); lleno(r, { referencia: "Urgencias" }); r.enviarResumen(T); assert.match(ultimo(r), /Puerta 48, Urgencias/);
+  r.datos(T, { punto: "Puerta 51" }); assert.equal(r.ver(T).referencia, null);
+});
+test("abre de lunes a sábado", () => {
+  const en = (f) => new Restaurante(cfg, undefined, () => new Date(f + "T10:00:00-06:00")).abierto();
+  assert.deepEqual(["2026-12-26", "2026-12-27", "2026-12-28"].map(en), [true, false, true]);
+});
+test("huevo o pollo suma $20 a las enfrijoladas", () => {
+  const r = nuevo(); assert.equal(r.agregar(T, [{ id: "enfrijoladas-pollo", cantidad: 1 }]).total, 95);
 });

@@ -2,7 +2,7 @@
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pedidos Pimienta y Sal</title>
-<meta name="claude:search" content="Demo de un agente de IA que toma pedidos de restaurante por chat, con vistas de cliente, cocina y repartidor. Se pide en lenguaje natural, cocina marca los pedidos listos y el reparto se agrupa por hospital. Simulador de WhatsApp, tablero de cocina y entregas en magenta, turquesa y amarillo.">
+<meta name="claude:search" content="Demo de un agente de IA que toma pedidos de restaurante por chat, con vistas de cliente, cocina y repartidor. Se pide en lenguaje natural, cocina marca los pedidos listos y el reparto se agrupa por puerta del hospital. Simulador de WhatsApp, tablero de cocina y entregas en magenta, turquesa y amarillo.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff6dc,#1f1420);--card:light-dark(#fff,#2d1f2e);--ink:light-dark(#3a1f14,#fbeedd);--dim:light-dark(#755848,#cdb5ae);--line:light-dark(#ecd9ae,#4a3549);--rosa:#c9145a;--teal:light-dark(#007a75,#35c2ba);--tealbg:#007a75;--sol:#f9a825;--yo:light-dark(#d5f3ef,#0d4f4c)}
@@ -68,7 +68,7 @@ import { instrucciones, historial, herramientas } from "./nucleo/agente.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const SUG = ["Hola, ¿qué tienes para almorzar?", "Quiero unos chilaquiles con pollo y un café de olla", "Me das 2 tortas cubanas, una sin cebolla, y un agua de jamaica. Soy Ana, en la 48, salida de Urgencias, pago con 500", "Quiero hablar con una persona"];
+const SUG = ["Hola, ¿qué tienes para almorzar?", "Quiero unos chilaquiles con pollo y un café de olla", "Me das 2 tortas cubanas, una sin cebolla, y un agua de jamaica. Soy Ana, en la 48, pago con 500", "Quiero hablar con una persona"];
 const reloj = () => ({ abierto: new Date("2026-01-05T10:00:00-06:00"), cerrado: new Date("2026-01-05T18:00:00-06:00") })[$("hora").value] ?? new Date();
 let r, yo, vista = "cliente", sample, error = {};
 const ocupado = new Set();
@@ -152,7 +152,7 @@ function pintarReparto() {
   $("nreparto").textContent = `${n(listos)} listos, ${n(camino)} en camino`;
   $("reparto").innerHTML =
     (n(camino) ? "<h3>En camino</h3>" + camino.filter((g) => g.pedidos.length).map((g) => `<div class="g"><div>${esc(g.punto)} · ${g.pedidos.length}</div><div>${g.pedidos.some((p) => !p.avisado) ? boton("yacasi", "Ya casi llego: avisar a todos", g.punto, "p") + "<br><br>" : ""}${lista(g.pedidos, true)}</div></div>`).join("") : "") +
-    "<h3>Listos para salir</h3>" + (listos.filter((g) => g.pedidos.length).map((g) => `<div class="g"><div>${esc(g.punto)} · ${g.pedidos.length}</div><div>${lista(g.pedidos)}<p class="dim">Efectivo por cobrar: ${pesos(suma(g.pedidos, (p) => r.total(p)))}. Lleva ${pesos(suma(g.pedidos, (p) => p.pagaCon - r.total(p)))} de cambio.</p>${boton("salir", "Salir a " + g.punto, g.punto, "p")}</div></div>`).join("") || vacio("Cuando cocina marque un pedido como listo, aparece aquí en su hospital."));
+    "<h3>Listos para salir</h3>" + (listos.filter((g) => g.pedidos.length).map((g) => `<div class="g"><div>${esc(g.punto)} · ${g.pedidos.length}</div><div>${lista(g.pedidos)}<p class="dim">Efectivo por cobrar: ${pesos(suma(g.pedidos, (p) => r.total(p)))}. Lleva ${pesos(suma(g.pedidos, (p) => p.pagaCon - r.total(p)))} de cambio.</p>${boton("salir", "Salir a " + g.punto, g.punto, "p")}</div></div>`).join("") || vacio("Cuando cocina marque un pedido como listo, aparece aquí en su puerta."));
   $("nav").innerHTML = [["cliente", "Cliente"], ["cocina", `Cocina ${r.estado.pedidos.filter((p) => ["cocina", "por_verificar"].includes(p.estado)).length + Object.values(r.estado.chats).filter((c) => c.humano).length}`], ["reparto", `Reparto ${n(listos) + n(camino)}`]].map(([v, t]) => `<button data-a="vista" data-x="${v}" aria-pressed="${v === vista}">${t}</button>`).join("");
 }
 function pintar() {

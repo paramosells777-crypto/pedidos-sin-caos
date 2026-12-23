@@ -8,11 +8,12 @@ export default {
   nombre: "Pimienta y Sal",
   prefijo: "P",
   zona: "Los Paraísos, León, Guanajuato",
-  puntos: ["Hospital 51", "Hospital 48", "Hospital T1"],
-  horario: { abre: 8, cierra: 16, zonaHoraria: "America/Mexico_City" }, // POR CONFIRMAR: días de la semana
+  puntos: ["Puerta 51", "Puerta 48", "Puerta T1"], // tres puertas del mismo hospital
+  // dias: 0 = domingo ... 6 = sábado
+  horario: { dias: [1, 2, 3, 4, 5, 6], diasTexto: "lunes a sábado", abre: 8, cierra: 16, zonaHoraria: "America/Mexico_City" },
   pagos: ["efectivo"], // versión 2: agregar "transferencia"
   datosTransferencia: null,
-  envio: 0, // POR CONFIRMAR
+  envio: 0,
 
   menu: {
     "Chilaquiles": [
@@ -29,7 +30,9 @@ export default {
       ["huevos-chorizo", "Huevos con chorizo", 80, "Con frijoles y tortillas"],
       ["suizas", "Suizas", 95, "Rellenas de pollo, gratinadas"],
       ["enchiladas", "Enchiladas", 90, "Con pollo, crema y queso", [["verdes", "rojas"]]],
-      ["enfrijoladas", "Enfrijoladas", 75, "Con queso y crema. Se puede agregar huevo o pollo, pero el precio del agregado no está en el menú: lo confirma una persona"],
+      ["enfrijoladas", "Enfrijoladas", 75, "Con queso y crema"],
+      ["enfrijoladas-huevo", "Enfrijoladas con huevo", 95, "Con queso y crema; incluye $20 del huevo"],
+      ["enfrijoladas-pollo", "Enfrijoladas con pollo", 95, "Con queso y crema; incluye $20 del pollo"],
       ["tamales", "Tamales (3 pzas)", 65, "", [{ varias: ["rojos", "verdes", "rajas"] }, ["atole", "café"]]],
       ["pancakes", "Pancakes", 70, "Con miel y fruta"],
     ],

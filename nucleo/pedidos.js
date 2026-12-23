@@ -21,9 +21,10 @@ export class Restaurante {
   }
   abierto() {
     const h = parseInt(this.hora(), 10);
-    return h >= this.config.horario.abre && h < this.config.horario.cierra;
+    const dia = new Intl.DateTimeFormat("en-US", { timeZone: this.config.horario.zonaHoraria, weekday: "short" }).format(this.ahora());
+    return this.config.horario.dias.includes(["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(dia)) && h >= this.config.horario.abre && h < this.config.horario.cierra;
   }
-  horarioTexto() { return `de ${this.config.horario.abre}:00 a ${this.config.horario.cierra}:00`; }
+  horarioTexto() { return `de ${this.config.horario.diasTexto}, de ${this.config.horario.abre}:00 a ${this.config.horario.cierra}:00`; }
 
   // ---------- Conversaciones ----------
   chat(tel) {
@@ -142,7 +143,7 @@ export class Restaurante {
     const f = [];
     if (!p?.lineas.length) f.push("productos");
     if (!p?.nombre) f.push("nombre");
-    if (!p?.punto) f.push("en qué hospital se entrega");
+    if (!p?.punto) f.push("en qué puerta se entrega");
     if (p && !p.pago) f.push("forma de pago");
     if (p?.pago === "efectivo" && !p.pagaCon) f.push("con cuánto paga (para llevar cambio)");
     return f;
