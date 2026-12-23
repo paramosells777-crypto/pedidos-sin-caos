@@ -1,0 +1,1 @@
+{ "name": "pedidos-sin-caos", "private": true, "type": "module", "scripts": { "test": "node --test" } }
