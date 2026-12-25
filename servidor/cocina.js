@@ -10,6 +10,7 @@ function pintar(v) {
   if (conocidos && pendientes.some((x) => !conocidos.has(x))) { sonar(); $("cocina").scrollTop = 0; }
   conocidos = new Set(pendientes);
   for (const c of $("agot").querySelectorAll("input")) c.checked = v.agotados.includes(c.value);
+  for (const b of $("horario").children) b.disabled = b.dataset.x === v.apertura; // el que está puesto
   tiempos(datos.minutosAlerta);
 }
 async function mandar(a, x, texto) {

@@ -26,6 +26,7 @@ export const ACCIONES_COCINA = {
   devolver: (r, x) => r.devolverAlAgente(x),
   olvidar: (r, x) => { r.olvidar(x); },
   humano: (r, x, texto) => { r.responderHumano(x, texto); },
+  horario: (r, x) => { r.cambiarHorario(x); },
   agotar: (r, x, si) => { r.agotar(x, Boolean(si)); },
 };
 
@@ -51,7 +52,8 @@ export function htmlCocina(r, { avisos = "", foto = () => "" } = {}) {
   const grupo = (titulo, lista, fn) => (lista.length ? `<h3>${titulo}</h3>` + lista.map(fn).join("") : "");
   const columna = (titulo, lista, fn, nada) => `<div><h3>${titulo}</h3>${lista.map(fn).join("") || vacio(nada)}</div>`;
 
-  const urge = avisos + grupo("Necesitan a una persona", personas, persona) + grupo("Revisar transferencia", depositos, deposito) + grupo("Problemas con entregas", reclamos, reclamo);
+  const modo = { abierto: "Abierto a toda hora", cerrado: "Cerrado: no se toman pedidos" }[r.estado.apertura];
+  const urge = avisos + (modo ? `<h3>Horario</h3><div class="o av"><p><b>${modo}</b></p><div class="bot">${boton("horario", "Volver al horario normal")}</div></div>` : "") + grupo("Necesitan a una persona", personas, persona) + grupo("Revisar transferencia", depositos, deposito) + grupo("Problemas con entregas", reclamos, reclamo);
   return {
     conteo: `${nuevos.length} por aceptar, ${cocina.length} preparando`,
     // Cada cosa que espera a cocina. Si aparece una nueva, la tableta suena.

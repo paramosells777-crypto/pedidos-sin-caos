@@ -61,7 +61,7 @@ export function situacion(r, tel) {
   const reportes = r.estado.reclamos.filter((x) => x.tel === tel).slice(-3).map((x) => ({ folio: x.folio, problema: x.problema, resultado: x.estado }));
   const j = (x) => (x.length ? JSON.stringify(x) : "ninguno");
   return `[Dato del sistema, no lo escribió el cliente]
-Hora: ${r.hora()}, ${r.abierto() ? "abierto" : "CERRADO"}
+Hora: ${r.hora()}, ${r.abierto() ? "abierto" : "CERRADO"}${{ abierto: ". Por ahora se atiende a cualquier hora y día, aunque el horario normal diga otra cosa: toma el pedido", cerrado: ". Por ahora no hay servicio, aunque el horario normal diga otra cosa: no digas a qué hora abre" }[r.estado.apertura] ?? ""}
 Cliente: ${c.nombre ?? "nuevo"}, ${c.entregados.length} pedidos recibidos${c.bloqueado ? ". TIENE PEDIDOS FALLIDOS: antes de tomarle otro, usa pasar_a_humano" : ""}
 Carrito actual: ${JSON.stringify(r.ver(tel))}
 Pedidos en curso: ${j(activos)}

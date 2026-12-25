@@ -188,7 +188,7 @@ export class Local {
     const avisos = this.#tarjetaConexion() + (sinReparto ? `<h3>Falta el repartidor</h3><div class="o av"><p>Todavía no inicia turno. Pídele que mande “hola” por WhatsApp al número del restaurante; si no, no le llegan los pedidos.</p></div>` : "") +
       (noLlegaron.length ? "<h3>Mensajes sin entregar</h3>" + noLlegaron.map((t) => `<div class="o av"><b>${esc(r.cliente(t).nombre ?? "")} ${esc(verTel(t))}</b><p>No le llegó nuestro último mensaje. Llámale si tiene un pedido.</p><div class="bot">${boton("enterado", "Enterado", t)}</div></div>`).join("") : "");
     const v = htmlCocina(r, { avisos, foto: (m) => (m.foto ? `<img src="/cocina/foto/${encodeURIComponent(m.foto)}" alt="Foto que mandó el cliente" style="max-width:100%;border-radius:8px">` : "") });
-    return { ...v, pendientes: [...v.pendientes, ...noLlegaron.map((t) => "n" + t)], agotados: r.estado.agotados };
+    return { ...v, pendientes: [...v.pendientes, ...noLlegaron.map((t) => "n" + t)], agotados: r.estado.agotados, apertura: r.estado.apertura ?? "" };
   }
   #pintar() {
     if (!this.pantallas.size) return;

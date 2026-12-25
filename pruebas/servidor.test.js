@@ -310,3 +310,17 @@ test("sin número visible también guía, y avisa si llega un mensaje para otro 
   await otro("123456123"); assert.doesNotMatch(s.local.vista().html, /corregir el número/);
   await otro("333"); assert.match(s.local.vista().html, /corregir el número[\s\S]*333/); assert.equal(s.enviados.length, 0);
 });
+
+test("cocina abre a toda hora o cierra, y se conserva al reiniciar", async () => {
+  const s = await montar({ guion: ordenar }), { r } = s.local;
+  r.ahora = () => new Date("2026-01-04T23:00:00-06:00"); // domingo en la noche
+  assert.equal(r.abierto(), false);
+  s.local.accion("horario", "abierto"); assert.equal(r.abierto(), true); assert.match(s.local.vista().html, /Abierto a toda hora/);
+  await s.texto(ANA, "x"); await s.espera(ANA, /Total/); await s.tocar(ANA, s.botones(ANA)[0].id); await s.espera(ANA, /Recibí tu pedido/);
+  assert.match(JSON.stringify(s.pedidosClaude[0].messages.at(-1)), /a cualquier hora/);
+  assert.equal(s.local.almacen.leer().apertura, "abierto");
+  r.ahora = () => new Date("2026-01-05T10:00:00-06:00");
+  s.local.accion("horario", "cerrado"); assert.equal(r.abierto(), false);
+  s.local.accion("horario", ""); assert.equal(r.abierto(), true); assert.doesNotMatch(s.local.vista().html, /<h3>Horario/);
+  assert.throws(() => s.local.accion("horario", "otro"));
+});

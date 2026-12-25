@@ -30,7 +30,13 @@ export class Restaurante {
     const h = this.config.horario;
     return new Intl.DateTimeFormat("es-MX", { timeZone: h.zonaHoraria, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(this.ahora());
   }
+  // Cocina puede abrir a toda hora o cerrar, sin importar el horario, hasta que lo regrese al normal.
+  cambiarHorario(modo) {
+    if (!["", "abierto", "cerrado"].includes(modo)) throw new Error("Horario no válido.");
+    this.estado.apertura = modo;
+  }
   abierto() {
+    if (this.estado.apertura) return this.estado.apertura === "abierto";
     const h = parseInt(this.hora(), 10);
     const dia = new Intl.DateTimeFormat("en-US", { timeZone: this.config.horario.zonaHoraria, weekday: "short" }).format(this.ahora());
     return this.config.horario.dias.includes(["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(dia)) && h >= this.config.horario.abre && h < this.config.horario.cierra;
