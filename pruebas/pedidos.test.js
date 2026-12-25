@@ -37,8 +37,8 @@ test("no confirma sin resumen, sin respuesta ni con resumen viejo", () => {
 test("solo pago exacto o un billete razonable", () => {
   const r = nuevo();
   assert.deepEqual([85, 200, 30, 505, 1000, 1200, 2300].map((t) => r.pagosPosibles(t)),
-    [[85, 100, 200, 500], [200, 500], [30, 50, 100, 200, 500], [505, 1000], [1000], [1200, 1500], [2300, 2500]]);
-  for (const [x, ok] of [[10000, false], [100, false], [300, false], [1000, false], [200, true], [500, true]]) {
+    [[85, 100, 200, 500, 1000], [200, 500, 1000], [30, 50, 100, 200, 500, 1000], [505, 1000], [1000], [1200, 1500, 2000], [2300, 2500, 3000]]);
+  for (const [x, ok] of [[10000, false], [100, false], [300, false], [2000, false], [1000, true], [200, true], [500, true]]) {
     const r = nuevo(); lleno(r, { paga_con: x });
     ok ? r.enviarResumen(T) : assert.throws(() => r.enviarResumen(T), /no se acepta/);
   }

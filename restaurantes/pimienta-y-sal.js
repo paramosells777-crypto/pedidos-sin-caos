@@ -15,8 +15,8 @@ export default {
   datosTransferencia: null,
   envio: 0,
   billetes: [20, 50, 100, 200, 500, 1000],
+  cambioMaximo: 1000, // se acepta cualquier billete, hasta el de $1,000
   // POR CONFIRMAR con el restaurante:
-  cambioMaximo: 500, // pesos de cambio que lleva el repartidor por pedido
   alertaPedido: { total: 1000, piezas: 15 }, // desde aquí, cocina ve "pedido grande"
   maxFaltas: 2, // bromas o pedidos no recogidos antes de pedir autorización
   reclamoHoras: 3, // tiempo para reportar un problema después de la entrega
