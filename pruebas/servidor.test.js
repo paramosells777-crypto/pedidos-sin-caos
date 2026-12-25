@@ -324,3 +324,11 @@ test("cocina abre a toda hora o cierra, y se conserva al reiniciar", async () =>
   s.local.accion("horario", ""); assert.equal(r.abierto(), true); assert.doesNotMatch(s.local.vista().html, /<h3>Horario/);
   assert.throws(() => s.local.accion("horario", "otro"));
 });
+
+test("los adornos se sirven sin clave y con su tipo", async () => {
+  const s = await montar();
+  for (const [f, tipo] of [["papel-picado.svg", /svg/], ["talavera.svg", /svg/], ["sancreek.woff2", /^font\/woff2$/]]) {
+    const x = await fetch(`${s.web}/adornos/${f}`); assert.equal(x.status, 200); assert.match(x.headers.get("content-type"), tipo);
+  }
+  assert.equal((await fetch(`${s.web}/adornos/sancreek-LICENSE.txt`)).status, 404);
+});

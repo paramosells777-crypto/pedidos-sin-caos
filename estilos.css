@@ -1,3 +1,4 @@
+@font-face{font-family:Sancreek;src:url(adornos/sancreek.woff2) format("woff2");font-display:swap}
 :root{color-scheme:light dark;--bg:light-dark(#fff6dc,#1f1420);--card:light-dark(#fff,#2d1f2e);--ink:light-dark(#3a1f14,#fbeedd);--dim:light-dark(#755848,#cdb5ae);--line:light-dark(#ecd9ae,#4a3549);--rosa:#c9145a;--teal:light-dark(#007a75,#35c2ba);--tealbg:#007a75;--sol:#f9a825;--yo:light-dark(#d5f3ef,#0d4f4c)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -5,13 +6,16 @@ html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Archivo,system-ui,sans-serif;display:flex;flex-direction:column;overflow-x:clip}
 header{background:var(--rosa);color:#fff;padding:12px 16px 0;flex:none}
 header>div{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;max-width:1400px;margin:auto}
-h1{font-size:32px;line-height:1.05;font-weight:800;margin:0}
+h1{font-size:38px;line-height:1.05;margin:0}
 header p{margin:0;flex:1 1 220px;font-size:14px}
-.papel{height:20px;margin:10px -16px 0;background:repeating-linear-gradient(90deg,var(--sol) 0 44px,#009e98 44px 88px,#ef6c00 88px 132px,#2e7d32 132px 176px,#7b1fa2 176px 220px);clip-path:none;-webkit-mask:conic-gradient(from -45deg at 50% 100%,#0000 90deg,#000 0) 0 0/11px 20px;mask:conic-gradient(from -45deg at 50% 100%,#0000 90deg,#000 0) 0 0/11px 20px}
+/* Papel picado colgando del encabezado, azulejo de talavera y letra de rótulo */
+header::after{content:"";display:block;height:34px;margin:12px -16px 0;background:var(--bg) url(adornos/papel-picado.svg) 50% 0/236px 34px repeat-x}
+.talavera{height:16px;flex:none;background:url(adornos/talavera.svg) 0 50%/16px 16px}
+h1,h2,body.tab #cocina h3{font-family:Sancreek,Archivo,system-ui,sans-serif;font-weight:400;letter-spacing:.01em}
 nav{display:none}
 main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr) minmax(0,1fr);gap:16px;padding:12px 16px 16px;max-width:1432px;width:100%;margin:auto}
 section{display:flex;flex-direction:column;min-height:0;background:var(--card);border-radius:14px;overflow:hidden;border:1px solid var(--line)}
-h2{font-size:19px;margin:0;font-weight:800}
+h2{font-size:24px;margin:0;line-height:1.1}
 .top{padding:12px 14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--line)}
 .top h2{flex:1 0 auto}
 .roll{flex:1;min-height:0;overflow-y:auto;padding:14px}
@@ -34,9 +38,11 @@ button:disabled{opacity:.5;cursor:default}
 dialog{border:0;border-radius:12px;padding:0;width:min(96vw,820px);max-height:94vh;overflow:auto;background:var(--card)}dialog img{display:block;width:100%}dialog form{position:sticky;bottom:0;background:var(--card)}dialog form button{flex:1}
 .hace{font-size:14px;color:var(--dim)}.hace.tarde{background:var(--rosa);color:#fff;border-radius:6px;padding:1px 8px;font-weight:700}
 body.tab nav,body.tab header p,body.tab #s-cliente,body.tab #s-reparto{display:none!important}
-body.tab main{grid-template-columns:minmax(0,1fr);max-width:none;padding:10px}body.tab #s-cocina{display:flex}body.tab header .papel{display:none}body.tab header{padding-bottom:10px}
+body.tab main{grid-template-columns:minmax(0,1fr);max-width:none;padding:6px 10px 10px}body.tab #s-cocina{display:flex}
 body.tab #cocina{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 14px;align-content:start;font-size:18px}body.tab #cocina:has(.urge){grid-template-columns:repeat(4,minmax(0,1fr));font-size:16px}
-body.tab #cocina .o .bot button:not(.p){font-size:14px;padding:6px 10px}body.tab #cocina h3{font-size:20px;margin-top:0}body.tab #cocina .o>.bot button.p{min-height:56px;font-size:20px;flex:1 1 100%}
+body.tab #cocina .o .bot button:not(.p){font-size:14px;padding:6px 10px}body.tab #cocina h3{font-size:25px;line-height:1.1;margin-top:0;padding-bottom:6px;border-bottom:4px solid var(--tono,var(--rosa))}
+body.tab #cocina>div:nth-last-child(2){--tono:var(--sol)}body.tab #cocina>div:last-child{--tono:var(--teal)}
+body.tab #cocina .o>.bot button.p{min-height:56px;font-size:20px;flex:1 1 100%}
 @media(max-width:999px){body.tab #cocina:has(.urge){grid-template-columns:repeat(3,minmax(0,1fr))}body.tab #cocina .urge{grid-column:1/-1}}
 @media(max-width:700px){body.tab #cocina,body.tab #cocina:has(.urge){grid-template-columns:minmax(0,1fr)}}
 .et{display:inline-block;background:var(--sol);color:#3a1f14;border-radius:6px;padding:1px 8px;font-size:14px;margin:4px 4px 0 0}
@@ -56,3 +62,4 @@ details{border-top:1px solid var(--line);padding:4px 14px;max-height:45%;overflo
 label.k{display:flex;align-items:center;gap:10px;min-height:44px}label.k input{width:22px;min-height:22px;accent-color:var(--rosa)}
 #err{padding:10px 14px;background:var(--sol);color:#3a1f14}#err:empty{display:none}
 @media(max-width:999px){#s-cliente h2{display:none}nav{display:flex;gap:6px;padding:10px 16px 0}nav button{flex:1;padding:8px 6px}nav button[aria-pressed=true]{background:var(--tealbg);color:#fff;border-color:var(--tealbg)}main{grid-template-columns:minmax(0,1fr);max-width:720px}section{display:none}body[data-v=cliente] #s-cliente,body[data-v=cocina] #s-cocina,body[data-v=reparto] #s-reparto{display:flex}}
+@media(max-height:600px){header{padding-top:8px}h1{font-size:30px}header::after{height:24px;margin-top:8px;background-size:167px 24px}.talavera{height:8px;background-size:16px 16px}.top{padding:6px 14px}}

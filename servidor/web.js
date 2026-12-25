@@ -6,7 +6,7 @@ import { firmaValida } from "./whatsapp.js";
 import { privacidad } from "./privacidad.js";
 
 const RAIZ = new URL("../", import.meta.url);
-const PUBLICOS = { "/estilos.css": "text/css", "/nucleo/tableta.js": "text/javascript", "/servidor/cocina.js": "text/javascript" };
+const PUBLICOS = { "/estilos.css": "text/css", "/nucleo/tableta.js": "text/javascript", "/servidor/cocina.js": "text/javascript", "/adornos/papel-picado.svg": "image/svg+xml", "/adornos/talavera.svg": "image/svg+xml", "/adornos/sancreek.woff2": "font/woff2" };
 const iguales = (a, b) => timingSafeEqual(createHash("sha256").update(String(a)).digest(), createHash("sha256").update(String(b)).digest());
 const DIAS = 30;
 
@@ -49,7 +49,7 @@ export function crearWeb({ locales, local, secreto, verificacion, clave, segura 
       return responder(200);
     }
     if (ruta === "/privacidad" || ruta === "/borrar-datos") return html(200, privacidad(local.config));
-    if (PUBLICOS[ruta] && q.method === "GET") return responder(200, await readFile(new URL("." + ruta, RAIZ)), PUBLICOS[ruta] + "; charset=utf-8");
+    if (PUBLICOS[ruta] && q.method === "GET") return responder(200, await readFile(new URL("." + ruta, RAIZ)), PUBLICOS[ruta] + (ruta.endsWith(".woff2") ? "" : "; charset=utf-8"), ruta.startsWith("/adornos/") ? { "cache-control": "public, max-age=86400" } : {});
 
     if (ruta === "/entrar" && q.method === "POST") {
       fallos = fallos.filter((t) => Date.now() - t < 600e3);

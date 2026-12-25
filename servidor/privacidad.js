@@ -3,8 +3,8 @@
 import { esc } from "../nucleo/vista-cocina.js";
 
 export const privacidad = (c) => `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Aviso de privacidad · ${esc(c.nombre)}</title><link rel="stylesheet" href="/estilos.css"></head>
-<body><main style="display:block;max-width:680px;margin:0 auto;padding:24px 16px 48px;width:100%;flex:none">
-<h2 style="font-size:28px;line-height:1.15">Aviso de privacidad</h2>
+<body><header><div><h1>${esc(c.nombre)}</h1></div></header><main style="display:block;max-width:680px;margin:0 auto;padding:24px 16px 48px;width:100%;flex:none">
+<h2 style="font-size:32px">Aviso de privacidad</h2>
 <p class="dim">${esc(c.nombre)}, ${esc(c.zona)}. Diciembre de 2026.</p>
 <p>Aquí explicamos qué hacemos con tus datos cuando nos haces un pedido por WhatsApp.</p>
 <h3>Quién responde por tus datos</h3>
