@@ -49,6 +49,11 @@ export class Restaurante {
   enviar(tel, texto, extra = {}) {
     this.chat(tel).mensajes.push({ de: "agente", texto, hora: Date.now(), ...extra });
   }
+  enviarMenu(tel, nota) {
+    const texto = "Escríbeme qué se te antoja, con cantidades y cualquier detalle, y yo lo anoto.";
+    this.enviar(tel, nota ? `${String(nota).trim()}\n\n${texto}` : `¡Hola! Este es el menú de ${this.config.nombre}. ${texto}`, { imagenes: this.config.menuImagenes });
+    return "Menú enviado en imagen.";
+  }
   pasarAHumano(tel, motivo) {
     this.chat(tel).humano = String(motivo || "El cliente pidió hablar con una persona");
     this.enviar(tel, "Claro, le paso tu mensaje a una persona del restaurante. Te contesta por aquí mismo.");
@@ -368,7 +373,7 @@ export class Restaurante {
     q.estado = decision;
     if (decision === "rechazado") return this.enviar(q.tel, `El restaurante revisó tu reporte del pedido ${folio} y esta vez no procede. Si no estás de acuerdo, dímelo y te paso con una persona.`);
     const o = this.estado.pedidos.find((x) => x.folio === folio);
-    const n = { folio: `${this.config.prefijo}-${++this.estado.folio}`, tel: q.tel, tipo: decision, de: folio, nombre: o.nombre, punto: o.punto, referencia: o.referencia,
+    const n = { folio: `${this.config.prefijo}-${++this.estado.folio}`, tel: q.tel, tipo: decision, de: folio, confirmado: Date.now(), nombre: o.nombre, punto: o.punto, referencia: o.referencia,
       pago: null, pagaCon: null, version: 1, resumen: null, lineas: [] };
     if (decision === "reposicion") {
       Object.assign(n, { estado: "cocina", lineas: q.lineas });

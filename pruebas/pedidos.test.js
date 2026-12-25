@@ -144,3 +144,10 @@ test("reposición y devolución", () => {
   assert.equal(r.cliente(T).entregados.length, 1);
   [r, f] = caso(); r.estado.pedidos[0].entregadoEn -= 4 * 3600e3; assert.throws(() => r.reportar(T, q), /más de 3 horas/);
 });
+test("el menú en imagen existe y cubre todos los productos", async () => {
+  const { existsSync } = await import("node:fs");
+  for (const f of [...cfg.menuImagenes, cfg.menuPdf]) assert.ok(existsSync(new URL("../" + f, import.meta.url)), f);
+  assert.deepEqual(cfg.paginasMenu.flatMap(([, c]) => c).sort(), Object.keys(cfg.menu).sort());
+  const r = nuevo(); r.recibir(T, "hola"); r.enviarMenu(T);
+  assert.equal(r.chat(T).mensajes.at(-1).imagenes.length, 2); assert.match(historial(r, T)[1].content, /^\[Menú enviado/);
+});

@@ -1,5 +1,6 @@
 // Configuración de un restaurante. Para agregar otro, copia este archivo y cambia los datos.
-// Producto: [id, nombre, precio, descripción, opciones]
+// Después de cambiar el menú: node herramientas/generar-menu.mjs pimienta-y-sal
+// Producto: [id, nombre, precio, descripción, opciones, nota interna para el agente]
 // opciones: cada grupo es una elección obligatoria; { varias: [...] } permite elegir más de una.
 const SALSA = ["salsa verde", "salsa roja"];
 
@@ -20,6 +21,14 @@ export default {
   alertaPedido: { total: 1000, piezas: 15 }, // desde aquí, cocina ve "pedido grande"
   maxFaltas: 2, // bromas o pedidos no recogidos antes de pedir autorización
   reclamoHoras: 3, // tiempo para reportar un problema después de la entrega
+
+  minutosAlerta: 15, // en la tableta, un pedido se marca si lleva más de esto
+  paginasMenu: [
+    ["Almuerzos", ["Chilaquiles", "Huevos y antojitos", "Molletes", "Sándwiches", "Tortas", "Bebidas"]],
+    ["Comidas", ["Cortes y carnes", "Hamburguesas", "Pollo, pescado y más", "Sopas, ensaladas y pastas", "Para compartir", "Postres"]],
+  ],
+  menuImagenes: ["menus/pimienta-y-sal-1.png", "menus/pimienta-y-sal-2.png"],
+  menuPdf: "menus/pimienta-y-sal.pdf",
 
   menu: {
     "Chilaquiles": [
@@ -64,7 +73,7 @@ export default {
       ["jugo-naranja", "Jugo de naranja natural", 50, ""],
       ["licuado", "Licuado", 55, "", [["plátano", "fresa", "mamey"]]],
       ["agua", "Agua fresca", 35, "", [["jamaica", "horchata", "limón"]]],
-      ["refresco", "Refresco", 30, "Pregunta cuál y anótalo en notas"],
+      ["refresco", "Refresco", 30, "", [], "Pregunta cuál y anótalo en notas"],
     ],
     "Cortes y carnes": [
       ["arrachera", "Arrachera 300 g", 220, "Papa al horno, frijoles charros y tortillas"],

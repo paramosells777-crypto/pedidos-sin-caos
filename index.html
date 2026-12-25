@@ -20,7 +20,7 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.05fr) min
 section{display:flex;flex-direction:column;min-height:0;background:var(--card);border-radius:14px;overflow:hidden;border:1px solid var(--line)}
 h2{font-size:19px;margin:0;font-weight:800}
 .top{padding:12px 14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--line)}
-.top h2{flex:1}
+.top h2{flex:1 0 auto}
 .roll{flex:1;min-height:0;overflow-y:auto;padding:14px}
 h3{font-size:16px;margin:18px 0 8px}h3:first-child{margin-top:0}
 button,select,input{font:inherit;color:inherit;border-radius:10px;min-height:44px;border:1px solid var(--line);background:var(--card)}
@@ -37,6 +37,15 @@ button:disabled{opacity:.5;cursor:default}
 .bot{display:flex;flex-wrap:wrap;gap:8px}
 #est:empty{display:none}#est{padding:10px 14px;border-bottom:1px solid var(--line);font-size:14px}
 .pasos{display:flex;gap:4px;margin-top:6px}.pasos span{flex:1;border-top:5px solid var(--line);padding-top:4px;font-size:13px;color:var(--dim)}.pasos .si{border-color:var(--rosa)}.pasos .hoy{color:var(--ink);font-weight:800}
+.foto{display:block;padding:0;border:0;background:none;margin-bottom:8px;width:100%}.foto img{display:block;width:100%;border-radius:10px;height:230px;object-fit:cover;object-position:top}
+dialog{border:0;border-radius:12px;padding:0;width:min(96vw,820px);max-height:94vh;overflow:auto;background:var(--card)}dialog img{display:block;width:100%}dialog form{position:sticky;bottom:0;background:var(--card)}dialog form button{flex:1}
+.hace{font-size:14px;color:var(--dim)}.hace.tarde{background:var(--rosa);color:#fff;border-radius:6px;padding:1px 8px;font-weight:700}
+body.tab nav,body.tab header p,body.tab #s-cliente,body.tab #s-reparto{display:none!important}
+body.tab main{grid-template-columns:minmax(0,1fr);max-width:none;padding:10px}body.tab #s-cocina{display:flex}body.tab header .papel{display:none}body.tab header{padding-bottom:10px}
+body.tab #cocina{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 14px;align-content:start;font-size:18px}body.tab #cocina:has(.urge){grid-template-columns:repeat(4,minmax(0,1fr));font-size:16px}
+body.tab #cocina .o .bot button:not(.p){font-size:14px;padding:6px 10px}body.tab #cocina h3{font-size:20px;margin-top:0}body.tab #cocina .o>.bot button.p{min-height:56px;font-size:20px;flex:1 1 100%}
+@media(max-width:999px){body.tab #cocina:has(.urge){grid-template-columns:repeat(3,minmax(0,1fr))}body.tab #cocina .urge{grid-column:1/-1}}
+@media(max-width:700px){body.tab #cocina,body.tab #cocina:has(.urge){grid-template-columns:minmax(0,1fr)}}
 .et{display:inline-block;background:var(--sol);color:#3a1f14;border-radius:6px;padding:1px 8px;font-size:14px;margin:4px 4px 0 0}
 .chips button{font-size:14px;font-weight:400}
 #sug{display:flex;gap:8px;overflow-x:auto;padding:8px 12px 0}#sug button{flex:none;font-size:14px;font-weight:400}
@@ -62,9 +71,10 @@ label.k{display:flex;align-items:center;gap:10px;min-height:44px}label.k input{w
 <section id="s-cliente"><div class="top"><h2>Cliente</h2><select id="quien" aria-label="Cliente"></select><select id="hora" aria-label="Hora de la prueba"><option value="abierto">Abierto (10:00)</option><option value="cerrado">Cerrado (18:00)</option><option value="real">Hora real</option></select><button id="otro">Nuevo cliente</button><button id="cero">Empezar de cero</button></div>
 <div id="est"></div><div class="roll" id="chat" aria-live="polite"></div><div id="mem" class="dim" style="padding:0 14px"></div><div id="err"></div><div id="sug"></div>
 <form id="f"><input id="txt" autocomplete="off" placeholder="Escribe tu pedido" aria-label="Mensaje"><button class="p">Enviar</button></form></section>
-<section id="s-cocina"><div class="top"><h2>Cocina</h2><span class="dim" id="ncocina"></span></div><div class="roll" id="cocina"></div><details><summary>Marcar productos agotados</summary><div id="agot"></div></details></section>
+<section id="s-cocina"><div class="top"><h2>Cocina</h2><span class="dim" id="ncocina"></span><button data-a="tableta" id="btab">Ver en tableta</button></div><div class="roll" id="cocina"></div><details><summary>Marcar productos agotados</summary><div id="agot"></div></details></section>
 <section id="s-reparto"><div class="top"><h2>Reparto</h2><span class="dim" id="nreparto"></span></div><div class="roll" id="reparto"></div></section>
 </main>
+<dialog id="grande"><img alt="Menú ampliado"><form method="dialog"><button>Cerrar</button></form></dialog>
 <script type="module">
 import config from "./restaurantes/pimienta-y-sal.js";
 import { Restaurante, pesos, PROBLEMAS } from "./nucleo/pedidos.js";
@@ -72,14 +82,14 @@ import { instrucciones, historial, herramientas } from "./nucleo/agente.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const SUG = ["Hola, ¿qué tienes para almorzar?", "Quiero unos chilaquiles con pollo y un café de olla", "Me das 2 tortas cubanas, una sin cebolla, y un agua de jamaica. Soy Ana, en la 48, pago con 500", "Quiero hablar con una persona"];
+const SUG = ["Hola, buenos días", "Me das unos chilakiles verdes con uevo estreyado y 2 cafes de oya porfa", "Me das 2 tortas cubanas, una sin cebolla, y un agua de jamaica. Soy Ana, en la 48, pago con 500", "Quiero hablar con una persona"];
 const reloj = () => ({ abierto: new Date("2026-01-05T10:00:00-06:00"), cerrado: new Date("2026-01-05T18:00:00-06:00") })[$("hora").value] ?? new Date();
-let r, yo, vista = "cliente", sample, error = {}, guardar = () => {};
+let r, yo, tableta = false, audio, conocidos = null, vista = "cliente", sample, error = {}, guardar = () => {};
 const ocupado = new Set();
 
 function nuevoCliente() {
   yo = "Teléfono " + (Object.keys(r.estado.chats).length + 1);
-  r.enviar(yo, `¡Hola! Soy el asistente de ${config.nombre}. ¿Qué te preparo?`);
+  r.chat(yo);
 }
 
 // ---------- Agente ----------
@@ -115,9 +125,9 @@ function pintarChat() {
   const PASOS = [["por_aceptar", "Enviado"], ["cocina", "En cocina"], ["listo", "Listo"], ["en_camino", "En camino"]];
   $("est").innerHTML = (c.humano ? "<b>Atiende una persona.</b> El agente está en pausa hasta que lo devuelvas desde Cocina." : "") +
     r.activos(yo).map((p) => { const k = PASOS.findIndex(([e]) => e === p.estado); return `<div><b>${esc(p.folio)}</b>${p.tipo ? " · " + TIPO[p.tipo] : ""}<div class="pasos">${PASOS.map(([, t], i) => `<span class="${i <= k ? "si" : ""} ${i === k ? "hoy" : ""}">${t}</span>`).join("")}</div></div>`; }).join("");
-  $("chat").innerHTML = c.mensajes.map((m) => {
+  $("chat").innerHTML = (c.mensajes.length ? "" : vacio("El cliente escribe primero. Usa un ejemplo o escribe tu propio pedido.")) + c.mensajes.map((m) => {
     const vivos = (m.botones ?? []).filter(([id]) => id === "comprobante" ? r.activos(yo).some((p) => p.estado === "por_verificar" && !p.comprobante) : b && b.resumen?.version === b.version && m.version === b.version);
-    return `<div class="m ${m.de}">${m.de === "persona" ? "<small>Persona del restaurante</small>" : ""}${esc(m.texto)}${vivos.length ? `<div class="bot">${vivos.map(([id, t], i) => boton(id, t, m.version ?? "", i ? "" : "t")).join("")}</div>` : ""}</div>`;
+    return `<div class="m ${m.de}">${m.de === "persona" ? "<small>Persona del restaurante</small>" : ""}${(m.imagenes ?? []).map((u, i) => `<button class="foto" data-a="foto" data-x="${esc(u)}" aria-label="Ampliar menú, página ${i + 1}"><img src="${esc(u)}" alt="Menú, página ${i + 1}"></button>`).join("")}${esc(m.texto)}${vivos.length ? `<div class="bot">${vivos.map(([id, t], i) => boton(id, t, m.version ?? "", i ? "" : "t")).join("")}</div>` : ""}</div>`;
   }).join("") + (ocupado.has(yo) ? `<div class="m dim">Escribiendo…</div>` : "");
   $("chat").scrollTop = 1e9;
   $("err").innerHTML = error[yo] ? esc(error[yo]) + " " + boton("reintentar", "Reintentar") : "";
@@ -127,20 +137,47 @@ function pintarChat() {
 const TIPO = { reposicion: "Reposición", devolucion: "Devolución" };
 const et = (t) => `<span class="et">${esc(t)}</span>`;
 const RAPIDAS = ["Hola, soy del restaurante. ¿Me cuentas qué pasó?", "¿Me mandas una foto de lo que recibiste?", "Dame unos minutos, lo reviso con cocina."];
-const ficha = (p, botones, extra = "") => `<div class="o"><div class="fila"><b>${esc(p.folio)} · ${esc(p.nombre)}${p.tipo ? " · " + TIPO[p.tipo] : ""}</b><span>${esc(r.lugar(p))}</span></div><p>${esc(r.detalle(p))}</p>${extra}<div class="bot">${botones}</div></div>`;
+const ficha = (p, botones, extra = "") => `<div class="o"><div class="fila"><b>${esc(p.folio)} · ${esc(p.nombre)}${p.tipo ? " · " + TIPO[p.tipo] : ""}</b><span>${esc(r.lugar(p))}</span></div>${p.confirmado ? `<span class="hace" data-t="${Number(p.confirmado)}"></span>` : ""}<p>${esc(r.detalle(p))}</p>${extra}<div class="bot">${botones}</div></div>`;
 function pintarCocina() {
   const P = (e) => r.estado.pedidos.filter((p) => p.estado === e);
   const h = Object.entries(r.estado.chats).filter(([, c]) => c.humano), v = P("por_verificar"), k = P("cocina"), nuevos = P("por_aceptar"), q = r.estado.reclamos.filter((x) => x.estado === "abierto");
   $("ncocina").textContent = `${nuevos.length} por aceptar, ${k.length} preparando`;
-  $("cocina").innerHTML =
+  const listos = P("listo");
+  $("btab").textContent = tableta ? "Salir de tableta" : "Ver en tableta";
+  document.body.classList.toggle("tab", tableta);
+  // Suena cuando entra algo que cocina debe atender.
+  const pendientes = [...nuevos.map((p) => p.folio), ...h.map(([t]) => "h" + t), ...q.map((x) => "q" + x.folio)];
+  if (conocidos && tableta && pendientes.some((x) => !conocidos.has(x))) { sonar(); $("cocina").scrollTop = 0; }
+  conocidos = new Set(pendientes);
+  const urge =
     (h.length ? "<h3>Necesitan a una persona</h3>" + h.map(([t, c], i) => `<div class="o av"><b>${esc(t)}</b><p>${esc(c.humano)}</p><p class="dim">Último mensaje: ${esc(c.mensajes.findLast((m) => m.de === "cliente")?.texto)}</p><input id="h${i}" style="width:100%" aria-label="Respuesta para ${esc(t)}" placeholder="Responder"><div class="bot chips">${RAPIDAS.map((x) => `<button data-a="rapida" data-i="h${i}" data-x="${x}">${x}</button>`).join("")}</div><div class="bot"><button class="p" data-a="humano" data-i="h${i}" data-x="${esc(t)}">Responder</button>${boton("devolver", "Devolver al agente", t)}${r.cliente(t).bloqueado ? boton("perdonar", "Permitirle pedir", t) : ""}</div></div>`).join("") : "") +
     (v.length ? "<h3>Revisar transferencia</h3>" + v.map((p) => ficha(p, boton("deposito", "Ya vi el depósito", p.folio, "t"), `<p class="dim">${pesos(r.total(p))} · ${p.comprobante ? "Mandó comprobante" : "Aún sin comprobante"}</p>`)).join("") : "") +
     (q.length ? "<h3>Problemas con entregas</h3>" + q.map((x) => `<div class="o av"><b>${esc(x.folio)} · ${esc(r.cliente(x.tel).nombre)}</b><p>${esc(PROBLEMAS[x.problema])}: ${esc(x.detalle)}</p><p class="dim">${x.lineas.map((l) => `${l.cantidad} × ${esc(l.nombre)}`).join(", ")} · ${pesos(x.importe)}. ${x.prefiere ? `Prefiere ${TIPO[x.prefiere].toLowerCase()}.` : ""}</p><div class="bot">${boton("reponer", "Reponer sin costo", x.folio, "p")}${boton("reembolsar", `Devolver ${pesos(x.importe)}`, x.folio, "t")}${boton("noprocede", "No procede", x.folio)}</div></div>`).join("") : "") +
-    "<h3>Por aceptar</h3>" + (nuevos.map((p) => { const v = r.respuestaVerificacion(p); return ficha(p,
+    "";
+  $("cocina").innerHTML = (urge ? `<div class="urge">${urge}</div>` : "") +
+    "<div><h3>Por aceptar</h3>" + (nuevos.map((p) => { const v = r.respuestaVerificacion(p); return ficha(p,
       boton("aceptar", "Aceptar", p.folio, "p") + (v === null ? boton("sigue", "Preguntar si sigue en pie", p.folio) : "") + boton("sinproducto", "Falta producto", p.folio) + boton("saturado", "Cocina llena", p.folio) + boton("broma", "Es broma", p.folio),
       `<div>${r.alertas(p).map(et).join("")}</div><p class="dim">Total ${pesos(r.total(p))}, paga con ${pesos(p.pagaCon ?? r.total(p))}</p>` + (v === null ? "" : `<p>${v ? `Respondió: “${esc(v)}”` : "Esperando su respuesta…"}</p>`)); }).join("") || vacio("No hay pedidos nuevos.")) +
-    "<h3>Preparando</h3>" + (k.map((p) => ficha(p, boton("listo", "Listo", p.folio, "p") + boton("cancelar", "Cancelar", p.folio))).join("") || vacio("Nada en preparación."));
+    "</div><div><h3>Preparando</h3>" + (k.map((p) => ficha(p, boton("listo", "Listo", p.folio, "p") + boton("cancelar", "Cancelar", p.folio))).join("") || vacio("Nada en preparación.")) +
+    "</div><div><h3>Listos para reparto</h3>" + (listos.map((p) => ficha(p, "")).join("") || vacio("Ninguno por ahora.")) + "</div>";
+  tiempos();
 }
+function sonar() {
+  if (!audio) return;
+  for (const [i, f] of [660, 880, 660, 880].entries()) {
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * 0.22;
+    o.frequency.value = f; g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+    o.connect(g).connect(audio.destination); o.start(t); o.stop(t + 0.2);
+  }
+}
+function tiempos() {
+  for (const e of document.querySelectorAll("[data-t]")) {
+    const n = Math.floor((Date.now() - e.dataset.t) / 60000);
+    e.textContent = n < 1 ? "ahora" : `hace ${n} min`;
+    e.classList.toggle("tarde", n >= config.minutosAlerta);
+  }
+}
+setInterval(tiempos, 20000);
 function pintarReparto() {
   const listos = r.porPunto("listo"), camino = r.porPunto("en_camino"), n = (g) => g.reduce((s, x) => s + x.pedidos.length, 0);
   const cobro = (p) => p.tipo === "devolucion" ? `Entregar ${pesos(p.monto)} al cliente` : p.tipo ? "Reposición, no se cobra" : p.pago === "efectivo" ? `Cobrar ${pesos(r.total(p))} · cambio ${pesos(p.pagaCon - r.total(p))}` : "Ya pagado";
@@ -164,6 +201,8 @@ const pintarAgotados = () => $("agot").innerHTML = [...r.productos.values()].map
 
 const acciones = {
   vista: (x) => { vista = x; },
+  foto: (x) => { $("grande").firstElementChild.src = x; $("grande").showModal(); },
+  tableta: () => { tableta = !tableta; if (tableta) { audio ??= new (window.AudioContext ?? window.webkitAudioContext)(); audio.resume(); } },
   sug: (x) => decir(x),
   confirmar: (x) => { r.recibir(yo, "Confirmar"); r.confirmar(yo, Number(x)); },
   cambiar: () => { r.recibir(yo, "Cambiar algo"); r.enviar(yo, "Claro, ¿qué cambiamos?"); },
@@ -184,6 +223,7 @@ document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-a]"); if (!b) return;
   try { acciones[b.dataset.a](b.dataset.x, b); delete error[yo]; } catch (x) { error[yo] = x.message; }
   pintar();
+  if (b.dataset.a === "tableta") $("cocina").scrollTop = 0;
 });
 $("f").onsubmit = (e) => { e.preventDefault(); const t = $("txt").value.trim(); if (t) { $("txt").value = ""; decir(t); } };
 $("quien").onchange = (e) => { yo = e.target.value; pintar(); };
