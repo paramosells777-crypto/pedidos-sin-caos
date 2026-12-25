@@ -1,0 +1,58 @@
+:root{color-scheme:light dark;--bg:light-dark(#fff6dc,#1f1420);--card:light-dark(#fff,#2d1f2e);--ink:light-dark(#3a1f14,#fbeedd);--dim:light-dark(#755848,#cdb5ae);--line:light-dark(#ecd9ae,#4a3549);--rosa:#c9145a;--teal:light-dark(#007a75,#35c2ba);--tealbg:#007a75;--sol:#f9a825;--yo:light-dark(#d5f3ef,#0d4f4c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Archivo,system-ui,sans-serif;display:flex;flex-direction:column;overflow-x:clip}
+header{background:var(--rosa);color:#fff;padding:12px 16px 0;flex:none}
+header>div{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;max-width:1400px;margin:auto}
+h1{font-size:32px;line-height:1.05;font-weight:800;margin:0}
+header p{margin:0;flex:1 1 220px;font-size:14px}
+.papel{height:20px;margin:10px -16px 0;background:repeating-linear-gradient(90deg,var(--sol) 0 44px,#009e98 44px 88px,#ef6c00 88px 132px,#2e7d32 132px 176px,#7b1fa2 176px 220px);clip-path:none;-webkit-mask:conic-gradient(from -45deg at 50% 100%,#0000 90deg,#000 0) 0 0/11px 20px;mask:conic-gradient(from -45deg at 50% 100%,#0000 90deg,#000 0) 0 0/11px 20px}
+nav{display:none}
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr) minmax(0,1fr);gap:16px;padding:12px 16px 16px;max-width:1432px;width:100%;margin:auto}
+section{display:flex;flex-direction:column;min-height:0;background:var(--card);border-radius:14px;overflow:hidden;border:1px solid var(--line)}
+h2{font-size:19px;margin:0;font-weight:800}
+.top{padding:12px 14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.top h2{flex:1 0 auto}
+.roll{flex:1;min-height:0;overflow-y:auto;padding:14px}
+h3{font-size:16px;margin:18px 0 8px}h3:first-child{margin-top:0}
+button,select,input{font:inherit;color:inherit;border-radius:10px;min-height:44px;border:1px solid var(--line);background:var(--card)}
+button{padding:8px 14px;font-weight:600;cursor:pointer}
+select,input{padding:8px 10px}
+button.p{background:var(--rosa);border-color:var(--rosa);color:#fff}
+button.t{background:var(--tealbg);border-color:var(--tealbg);color:#fff}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--sol);outline-offset:2px}
+#s-cliente .top>*{flex:1 1 120px}#chat{display:flex;flex-direction:column;gap:8px;background:var(--bg)}
+.m{max-width:85%;padding:8px 12px;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--card);border:1px solid var(--line);align-self:flex-start}
+.m.cliente{align-self:flex-end;background:var(--yo);border-color:transparent}
+.m small{display:block;color:var(--dim);font-size:13px}
+.bot{display:flex;flex-wrap:wrap;gap:8px}
+#est:empty{display:none}#est{padding:10px 14px;border-bottom:1px solid var(--line);font-size:14px}
+.pasos{display:flex;gap:4px;margin-top:6px}.pasos span{flex:1;border-top:5px solid var(--line);padding-top:4px;font-size:13px;color:var(--dim)}.pasos .si{border-color:var(--rosa)}.pasos .hoy{color:var(--ink);font-weight:800}
+.foto{display:block;padding:0;border:0;background:none;margin-bottom:8px;width:100%}.foto img{display:block;width:100%;border-radius:10px;height:230px;object-fit:cover;object-position:top}
+dialog{border:0;border-radius:12px;padding:0;width:min(96vw,820px);max-height:94vh;overflow:auto;background:var(--card)}dialog img{display:block;width:100%}dialog form{position:sticky;bottom:0;background:var(--card)}dialog form button{flex:1}
+.hace{font-size:14px;color:var(--dim)}.hace.tarde{background:var(--rosa);color:#fff;border-radius:6px;padding:1px 8px;font-weight:700}
+body.tab nav,body.tab header p,body.tab #s-cliente,body.tab #s-reparto{display:none!important}
+body.tab main{grid-template-columns:minmax(0,1fr);max-width:none;padding:10px}body.tab #s-cocina{display:flex}body.tab header .papel{display:none}body.tab header{padding-bottom:10px}
+body.tab #cocina{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 14px;align-content:start;font-size:18px}body.tab #cocina:has(.urge){grid-template-columns:repeat(4,minmax(0,1fr));font-size:16px}
+body.tab #cocina .o .bot button:not(.p){font-size:14px;padding:6px 10px}body.tab #cocina h3{font-size:20px;margin-top:0}body.tab #cocina .o>.bot button.p{min-height:56px;font-size:20px;flex:1 1 100%}
+@media(max-width:999px){body.tab #cocina:has(.urge){grid-template-columns:repeat(3,minmax(0,1fr))}body.tab #cocina .urge{grid-column:1/-1}}
+@media(max-width:700px){body.tab #cocina,body.tab #cocina:has(.urge){grid-template-columns:minmax(0,1fr)}}
+.et{display:inline-block;background:var(--sol);color:#3a1f14;border-radius:6px;padding:1px 8px;font-size:14px;margin:4px 4px 0 0}
+.chips button{font-size:14px;font-weight:400}
+#sug{display:flex;gap:8px;overflow-x:auto;padding:8px 12px 0}#sug button{flex:none;font-size:14px;font-weight:400}
+form{display:flex;gap:8px;padding:10px 12px}form input{flex:1}
+.o{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+.o b{font-weight:800}.o p{margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.fila{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.bot{margin-top:8px}
+.dim{color:var(--dim);font-size:14px}
+.av{border-color:var(--rosa);border-width:2px}
+.g{border-radius:12px;overflow:hidden;border:1px solid var(--line);margin-bottom:14px}
+.g>div:first-child{background:var(--sol);color:#3a1f14;padding:10px 12px;font-weight:800;font-size:18px}
+.g>div:last-child{padding:12px}
+details{border-top:1px solid var(--line);padding:4px 14px;max-height:45%;overflow:auto}summary{padding:10px 0;cursor:pointer;font-weight:600}
+label.k{display:flex;align-items:center;gap:10px;min-height:44px}label.k input{width:22px;min-height:22px;accent-color:var(--rosa)}
+#err{padding:10px 14px;background:var(--sol);color:#3a1f14}#err:empty{display:none}
+@media(max-width:999px){#s-cliente h2{display:none}nav{display:flex;gap:6px;padding:10px 16px 0}nav button{flex:1;padding:8px 6px}nav button[aria-pressed=true]{background:var(--tealbg);color:#fff;border-color:var(--tealbg)}main{grid-template-columns:minmax(0,1fr);max-width:720px}section{display:none}body[data-v=cliente] #s-cliente,body[data-v=cocina] #s-cocina,body[data-v=reparto] #s-reparto{display:flex}}

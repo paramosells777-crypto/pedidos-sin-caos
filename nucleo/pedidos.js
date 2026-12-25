@@ -114,6 +114,10 @@ export class Restaurante {
     if (p.tipo) return 0; // reposiciones y devoluciones no se cobran
     return p.lineas.reduce((s, l) => s + l.precio * l.cantidad, 0) + (this.config.envio || 0);
   }
+  agotar(id, si) {
+    if (!this.productos.has(id)) throw new Error("Ese producto no existe.");
+    this.estado.agotados = this.estado.agotados.filter((x) => x !== id).concat(si ? id : []);
+  }
   agotado(id) { return this.estado.agotados.includes(id); }
 
   #cantidad(n) {
@@ -255,6 +259,18 @@ export class Restaurante {
     }
     return "Pedido confirmado: " + p.folio;
   }
+  // Botones del resumen. Regresa true si el sistema no pudo resolverlo solo y le toca contestar al agente.
+  tocarBoton(tel, id, version) {
+    if (id === "cambiar") {
+      this.recibir(tel, "Cambiar algo");
+      this.enviar(tel, "Claro, ¿qué cambiamos?");
+      return false;
+    }
+    if (id !== "confirmar") throw new Error("Botón desconocido.");
+    const vigente = this.borrador(tel)?.version === version;
+    this.recibir(tel, vigente ? "Confirmar" : "Confirmar [tocó el botón de un resumen anterior, que ya no vale]");
+    try { this.confirmar(tel, version); return false; } catch { return true; }
+  }
   comprobante(tel) {
     const p = this.estado.pedidos.findLast((x) => x.tel === tel && x.estado === "por_verificar");
     if (!p || p.comprobante) return;
@@ -312,17 +328,22 @@ export class Restaurante {
   porPunto(estado) {
     return this.config.puntos.map((punto) => ({ punto, pedidos: this.estado.pedidos.filter((p) => p.punto === punto && p.estado === estado) }));
   }
-  salir(punto) {
-    for (const p of this.estado.pedidos.filter((x) => x.punto === punto && x.estado === "listo")) {
-      p.estado = "en_camino"; p.avisado = false;
+  // Con `folios`, solo esos pedidos: uno que quedó listo después no se marca por error.
+  salir(punto, folios, repartidor = null) {
+    const van = this.estado.pedidos.filter((x) => x.punto === punto && x.estado === "listo" && (!folios || folios.includes(x.folio)));
+    for (const p of van) {
+      p.estado = "en_camino"; p.avisado = false; p.repartidor = repartidor;
       this.enviar(p.tel, `Tu pedido ${p.folio} ya salió del restaurante. Espera mi aviso para salir a ${this.lugar(p)}.`);
     }
+    return van;
   }
-  yaCasi(punto) {
-    for (const p of this.estado.pedidos.filter((x) => x.punto === punto && x.estado === "en_camino" && !x.avisado)) {
+  yaCasi(punto, folios) {
+    const van = this.estado.pedidos.filter((x) => x.punto === punto && x.estado === "en_camino" && !x.avisado && (!folios || folios.includes(x.folio)));
+    for (const p of van) {
       p.avisado = true;
       this.enviar(p.tel, `¡Ve saliendo! El repartidor está por llegar a ${this.lugar(p)}.${p.tipo === "devolucion" ? ` Te lleva ${pesos(p.monto)}.` : p.tipo ? " Es tu reposición, sin costo." : p.pago === "efectivo" ? ` Son ${pesos(this.total(p))}.` : " Ya está pagado."}`);
     }
+    return van;
   }
   #enPuerta(folio) {
     const p = this.#pedido(folio, "en_camino");

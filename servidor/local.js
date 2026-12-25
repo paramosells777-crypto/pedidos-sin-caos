@@ -1,0 +1,174 @@
+// Un restaurante funcionando: junta las reglas, el agente, WhatsApp y el archivo donde se guarda todo.
+// Los mensajes que escriben las reglas quedan pendientes en el estado y de ahí se mandan: si el servidor se reinicia, no se pierden.
+import { fileURLToPath } from "node:url";
+import { Restaurante } from "../nucleo/pedidos.js";
+import { htmlCocina, ACCIONES_COCINA, boton, esc } from "../nucleo/vista-cocina.js";
+import { recibirDeRepartidor, avisarListos, hayRepartidor } from "./reparto.js";
+
+const RAIZ = new URL("../", import.meta.url);
+const MAX_MENSAJES = 60, MAX_VISTOS = 3000, LIMITE_10_MIN = 40;
+const soloDigitos = (t) => String(t).replace(/\D/g, "");
+// 521 477… y 52 477… son el mismo celular mexicano.
+const mismo = (t) => soloDigitos(t).replace(/^521(\d{10})$/, "52$1");
+
+export class Local {
+  constructor({ config, almacen, whatsapp, responder, repartidores, espera = 2500, ahora }) {
+    Object.assign(this, { config, almacen, whatsapp, responder, espera });
+    this.r = new Restaurante(config, almacen.leer(), ahora);
+    const e = this.r.estado;
+    e.reparto ??= {}; e.vistos ??= [];
+    this.repartidores = repartidores.map(mismo);
+    this.pensando = new Set(); this.relojes = new Map(); this.enviando = new Set(); this.pantallas = new Set();
+  }
+  arrancar() {
+    for (const [tel, c] of Object.entries(this.r.estado.chats))
+      if (c.debe && Date.now() - (c.mensajes.at(-1)?.hora ?? 0) < 3600e3) this.#programar(tel); else c.debe = false;
+    this.cambio();
+  }
+
+  // Después de cualquier cambio: guardar primero, luego avisar.
+  cambio() {
+    avisarListos(this.r, this.repartidores);
+    this.#guardar();
+    for (const tel of [...Object.keys(this.r.estado.chats), ...Object.keys(this.r.estado.reparto)]) this.#despachar(tel);
+    this.#pintar();
+  }
+  #guardar() {
+    const e = this.r.estado;
+    for (const c of [...Object.values(e.chats), ...Object.values(e.reparto)])
+      if (c.mensajes.length > MAX_MENSAJES) c.mensajes = c.mensajes.filter((m, i, l) => i >= l.length - MAX_MENSAJES || pendiente(m));
+    e.vistos = e.vistos.slice(-MAX_VISTOS);
+    this.almacen.guardar(e);
+  }
+
+  // ---------- Salida: en orden y uno por uno para cada teléfono ----------
+  #buzon(tel) { return this.r.estado.reparto[tel] ?? this.r.estado.chats[tel]; }
+  async #despachar(tel) {
+    if (this.enviando.has(tel)) return;
+    this.enviando.add(tel);
+    try {
+      for (let m; (m = this.#buzon(tel)?.mensajes.find(pendiente)); ) {
+        try {
+          m.wa = await this.whatsapp.enviar(tel, {
+            texto: m.texto,
+            botones: m.botones?.map(([id, t]) => [m.version === undefined ? id : `${id}|${m.version}`, t]),
+            imagenes: m.imagenes?.map((x) => fileURLToPath(new URL(x, RAIZ))),
+          }) ?? true;
+        } catch (e) { this.#fallo(m, e.message, e.codigo); }
+        this.#guardar();
+      }
+    } catch (e) { console.error("No se pudo guardar un envío:", e.message); }
+    finally { this.enviando.delete(tel); }
+    this.#pintar();
+  }
+  #fallo(m, motivo, codigo) {
+    m.fallo = true;
+    console.error(`WhatsApp no entregó un mensaje${codigo ? ` (código ${codigo})` : ""}: ${motivo}`);
+    if (codigo === 190) console.error("La clave de WhatsApp venció o no es válida: genera otra en Meta y cambia WHATSAPP_TOKEN.");
+  }
+
+  // ---------- Entrada ----------
+  // Recibe el contenido de un aviso de Meta. Guarda antes de regresar, para que Meta pueda dar por entregado el mensaje.
+  entrar({ messages = [], statuses = [] }) {
+    const vistos = this.r.estado.vistos;
+    let hay = false;
+    for (const s of statuses) if (s.status === "failed") {
+      const m = this.#buzon(s.recipient_id)?.mensajes.find((x) => x.wa === s.id) ?? this.#buscarEnviado(s.id);
+      if (m && !m.fallo) { this.#fallo(m, s.errors?.[0]?.title ?? "sin detalle", s.errors?.[0]?.code); hay = true; }
+    }
+    for (const m of messages) {
+      if (!m.id || !m.from || vistos.includes(m.id)) continue; // Meta a veces repite avisos
+      vistos.push(m.id); hay = true;
+      if (this.repartidores.includes(mismo(m.from))) recibirDeRepartidor(this.r, this.#clave(m.from), { boton: m.interactive?.button_reply?.id });
+      else this.#deCliente(m);
+    }
+    if (hay) this.cambio();
+  }
+  #buscarEnviado(id) {
+    for (const c of [...Object.values(this.r.estado.chats), ...Object.values(this.r.estado.reparto)]) { const m = c.mensajes.find((x) => x.wa === id); if (m) return m; }
+  }
+  // El repartidor se guarda con el mismo formato que la configuración, mande como mande su número.
+  #clave(tel) { return mismo(tel); }
+  #deCliente(m) {
+    const { r } = this, tel = m.from, c = r.chat(tel);
+    c.ultimoId = m.id;
+    const b = m.interactive?.button_reply;
+    if (b) {
+      const [id, version] = b.id.split("|");
+      if (id !== "confirmar" && id !== "cambiar") return;
+      if (r.tocarBoton(tel, id, Number(version))) this.#programar(tel);
+      return;
+    }
+    if (["reaction", "sticker", "unsupported", "system"].includes(m.type)) return;
+    const archivo = m.image ?? (m.document?.mime_type?.startsWith("image/") ? m.document : null);
+    const texto = m.text?.body ?? m.button?.text ?? (archivo ? `[Mandó una foto]${archivo.caption ? " " + archivo.caption : ""}` : null);
+    if (!texto) {
+      r.recibir(tel, m.type === "audio" ? "[Mandó una nota de voz]" : "[Mandó algo que no es texto]");
+      if (!c.humano) r.enviar(tel, m.type === "audio" ? "Todavía no puedo escuchar notas de voz. ¿Me lo escribes, por favor?" : "Solo puedo leer mensajes escritos. ¿Me lo escribes, por favor?");
+      return;
+    }
+    r.recibir(tel, texto.slice(0, 2000));
+    if (archivo) c.mensajes.at(-1).foto = archivo.id;
+    if (c.humano) return;
+    // Freno contra abuso: nadie hace 40 mensajes en 10 minutos para pedir de comer.
+    const recientes = c.mensajes.filter((x) => x.de === "cliente" && Date.now() - x.hora < 600e3).length;
+    if (recientes > LIMITE_10_MIN) { r.pasarAHumano(tel, "Está mandando demasiados mensajes seguidos"); return; }
+    this.#programar(tel);
+  }
+
+  // ---------- Agente ----------
+  // Espera un momento: la gente manda su pedido en varios mensajes cortos.
+  #programar(tel) {
+    const c = this.r.chat(tel);
+    c.debe = c.turno; // hasta qué mensaje falta contestar
+    clearTimeout(this.relojes.get(tel));
+    this.relojes.set(tel, setTimeout(() => { this.relojes.delete(tel); this.#atender(tel); }, this.espera));
+  }
+  async #atender(tel) {
+    const { r } = this, c = r.chat(tel);
+    if (this.pensando.has(tel)) return; // al terminar vuelve a revisar
+    if (c.humano) { c.debe = false; return; }
+    this.pensando.add(tel);
+    const hasta = c.debe;
+    if (c.ultimoId) this.whatsapp.leyendo(c.ultimoId);
+    try {
+      const texto = await this.responder(r, tel, () => this.cambio());
+      // Si mientras tanto escribió más o entró una persona, esa respuesta ya no sirve.
+      if (texto && c.debe === hasta && !c.humano) r.enviar(tel, texto);
+    } catch (e) {
+      console.error("El agente falló:", e.status ?? "", e.message);
+      if (!c.humano) r.pasarAHumano(tel, "El asistente no pudo contestar. Sigue tú la conversación.");
+    } finally { this.pensando.delete(tel); }
+    if (c.debe === hasta || c.humano) c.debe = false;
+    else if (!this.relojes.has(tel)) this.#programar(tel);
+    this.cambio();
+  }
+
+  // ---------- Pantalla de cocina ----------
+  vista() {
+    const { r } = this, noLlegaron = [];
+    for (const [tel, c] of Object.entries(r.estado.chats)) if (c.mensajes.some((m) => m.fallo && !m.enterado)) noLlegaron.push(tel);
+    const sinReparto = !hayRepartidor(r, this.repartidores);
+    const avisos = (sinReparto ? `<h3>Falta el repartidor</h3><div class="o av"><p>Todavía no inicia turno. Pídele que mande “hola” por WhatsApp al número del restaurante; si no, no le llegan los pedidos.</p></div>` : "") +
+      (noLlegaron.length ? "<h3>Mensajes sin entregar</h3>" + noLlegaron.map((t) => `<div class="o av"><b>${esc(r.cliente(t).nombre ?? "")} ${esc(t)}</b><p>No le llegó nuestro último mensaje. Llámale si tiene un pedido.</p><div class="bot">${boton("enterado", "Enterado", t)}</div></div>`).join("") : "");
+    const v = htmlCocina(r, { avisos, foto: (m) => (m.foto ? `<img src="/cocina/foto/${encodeURIComponent(m.foto)}" alt="Foto que mandó el cliente" style="max-width:100%;border-radius:8px">` : "") });
+    return { ...v, pendientes: [...v.pendientes, ...noLlegaron.map((t) => "n" + t)], agotados: r.estado.agotados };
+  }
+  #pintar() {
+    if (!this.pantallas.size) return;
+    const v = JSON.stringify(this.vista());
+    for (const f of this.pantallas) f(v);
+  }
+  tieneFoto(id) { return Object.values(this.r.estado.chats).some((c) => c.mensajes.some((m) => m.foto === id)); }
+  accion(a, x, texto) {
+    if (a === "enterado") { for (const m of this.r.estado.chats[x]?.mensajes ?? []) if (m.fallo) m.enterado = true; }
+    else {
+      if (!Object.hasOwn(ACCIONES_COCINA, a)) throw new Error("Acción desconocida.");
+      if (["humano", "devolver", "perdonar"].includes(a) && !Object.hasOwn(this.r.estado.chats, x)) throw new Error("Esa conversación no existe.");
+      if (a === "humano" && !(typeof texto === "string" && texto.trim())) throw new Error("Escribe la respuesta.");
+      if (ACCIONES_COCINA[a](this.r, x, a === "humano" ? texto.trim().slice(0, 2000) : texto)) this.#programar(x);
+    }
+    this.cambio();
+  }
+}
+const pendiente = (m) => m.de !== "cliente" && !m.wa && !m.fallo;

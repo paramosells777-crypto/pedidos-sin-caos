@@ -1,0 +1,61 @@
+// Pantalla de cocina en la tableta. El servidor manda la vista ya armada; aquí solo se pinta, suena y se avisa lo que tocan.
+import { activarAudio, sonar, tiempos, repintar } from "/nucleo/tableta.js";
+const $ = (id) => document.getElementById(id);
+let conocidos = null, pendientes = [], datos = { minutosAlerta: 15 }, ultimo = Date.now(), turno = false;
+
+function pintar(v) {
+  $("conteo").textContent = v.conteo;
+  repintar($("cocina"), v.html);
+  pendientes = v.pendientes;
+  if (conocidos && pendientes.some((x) => !conocidos.has(x))) { sonar(); $("cocina").scrollTop = 0; }
+  conocidos = new Set(pendientes);
+  for (const c of $("agot").querySelectorAll("input")) c.checked = v.agotados.includes(c.value);
+  tiempos(datos.minutosAlerta);
+}
+async function mandar(a, x, texto) {
+  $("err").textContent = "";
+  try {
+    const q = await fetch("/cocina/accion", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ a, x, texto }), signal: AbortSignal.timeout(15000) });
+    if (q.status === 401) return location.reload();
+    if (!q.ok) throw new Error(q.status === 409 ? await q.text() : "El servidor no pudo hacerlo. Inténtalo otra vez.");
+    return true;
+  } catch (e) { $("err").textContent = e.name === "TypeError" || e.name === "TimeoutError" ? "No hay conexión: no se guardó. Inténtalo otra vez." : e.message; }
+}
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-a]"); if (!b) return;
+  const { a, x, i } = b.dataset;
+  if (a === "rapida") { $(i).value = x; return $(i).focus(); }
+  const texto = i ? $(i).value.trim() : undefined;
+  if (a === "humano" && !texto) return $(i).focus();
+  b.disabled = true; // un doble toque no manda dos veces
+  if (i) $(i).value = "";
+  if (!(await mandar(a, x, texto))) { b.disabled = false; if (i && $(i)) $(i).value = texto; }
+});
+$("agot").onchange = async (e) => { if (!(await mandar("agotar", e.target.value, e.target.checked))) e.target.checked = !e.target.checked; };
+
+// Iniciar turno: activa el sonido y evita que la tableta se apague.
+const despierta = () => navigator.wakeLock?.request("screen").catch(() => {});
+$("turno").onclick = async () => { await activarAudio(); sonar(); despierta(); turno = true; $("turno").hidden = true; };
+document.addEventListener("visibilitychange", () => { if (turno && !document.hidden) despierta(); });
+setInterval(() => { if (pendientes.length) sonar(); }, 30000); // insiste mientras haya algo sin atender
+
+function conectar() {
+  const v = new EventSource("/cocina/vivo");
+  const vivo = () => { ultimo = Date.now(); $("corte").hidden = true; };
+  v.onmessage = (e) => { vivo(); pintar(JSON.parse(e.data)); };
+  v.addEventListener("latido", vivo);
+  v.onerror = async () => { if (v.readyState === EventSource.CLOSED) { if ((await fetch("/cocina/datos").catch(() => null))?.status === 401) return location.reload(); setTimeout(conectar, 3000); } };
+  const guardia = setInterval(() => {
+    if (Date.now() - ultimo < 40000) return;
+    $("corte").hidden = false;
+    if (Date.now() - ultimo > 60000 && v.readyState !== EventSource.CLOSED) { clearInterval(guardia); v.close(); ultimo = Date.now() - 41000; conectar(); }
+  }, 5000);
+  v.addEventListener("error", () => { ultimo = Math.min(ultimo, Date.now() - 32000); if (v.readyState === EventSource.CLOSED) clearInterval(guardia); });
+}
+setInterval(() => tiempos(datos.minutosAlerta), 20000);
+try {
+  datos = await (await fetch("/cocina/datos")).json();
+  $("nombre").textContent = datos.nombre; document.title = "Cocina · " + datos.nombre;
+  for (const [id, nombre] of datos.productos) { const l = document.createElement("label"), c = document.createElement("input"); l.className = "k"; c.type = "checkbox"; c.value = id; l.append(c, nombre); $("agot").append(l); }
+} catch { setTimeout(() => location.reload(), 5000); }
+conectar();

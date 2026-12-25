@@ -4,66 +4,7 @@
 <title>Pedidos Pimienta y Sal</title>
 <meta name="claude:search" content="Demo de un agente de IA que toma pedidos de restaurante por chat, con vistas de cliente, cocina y repartidor. Se pide en lenguaje natural, cocina marca los pedidos listos y el reparto se agrupa por puerta del hospital. El avance se guarda entre visitas. Simulador de WhatsApp, tablero de cocina y entregas en magenta, turquesa y amarillo.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap">
-<style>
-:root{color-scheme:light dark;--bg:light-dark(#fff6dc,#1f1420);--card:light-dark(#fff,#2d1f2e);--ink:light-dark(#3a1f14,#fbeedd);--dim:light-dark(#755848,#cdb5ae);--line:light-dark(#ecd9ae,#4a3549);--rosa:#c9145a;--teal:light-dark(#007a75,#35c2ba);--tealbg:#007a75;--sol:#f9a825;--yo:light-dark(#d5f3ef,#0d4f4c)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Archivo,system-ui,sans-serif;display:flex;flex-direction:column;overflow-x:clip}
-header{background:var(--rosa);color:#fff;padding:12px 16px 0;flex:none}
-header>div{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;max-width:1400px;margin:auto}
-h1{font-size:32px;line-height:1.05;font-weight:800;margin:0}
-header p{margin:0;flex:1 1 220px;font-size:14px}
-.papel{height:20px;margin:10px -16px 0;background:repeating-linear-gradient(90deg,var(--sol) 0 44px,#009e98 44px 88px,#ef6c00 88px 132px,#2e7d32 132px 176px,#7b1fa2 176px 220px);clip-path:none;-webkit-mask:conic-gradient(from -45deg at 50% 100%,#0000 90deg,#000 0) 0 0/11px 20px;mask:conic-gradient(from -45deg at 50% 100%,#0000 90deg,#000 0) 0 0/11px 20px}
-nav{display:none}
-main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr) minmax(0,1fr);gap:16px;padding:12px 16px 16px;max-width:1432px;width:100%;margin:auto}
-section{display:flex;flex-direction:column;min-height:0;background:var(--card);border-radius:14px;overflow:hidden;border:1px solid var(--line)}
-h2{font-size:19px;margin:0;font-weight:800}
-.top{padding:12px 14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--line)}
-.top h2{flex:1 0 auto}
-.roll{flex:1;min-height:0;overflow-y:auto;padding:14px}
-h3{font-size:16px;margin:18px 0 8px}h3:first-child{margin-top:0}
-button,select,input{font:inherit;color:inherit;border-radius:10px;min-height:44px;border:1px solid var(--line);background:var(--card)}
-button{padding:8px 14px;font-weight:600;cursor:pointer}
-select,input{padding:8px 10px}
-button.p{background:var(--rosa);border-color:var(--rosa);color:#fff}
-button.t{background:var(--tealbg);border-color:var(--tealbg);color:#fff}
-button:disabled{opacity:.5;cursor:default}
-:focus-visible{outline:3px solid var(--sol);outline-offset:2px}
-#s-cliente .top>*{flex:1 1 120px}#chat{display:flex;flex-direction:column;gap:8px;background:var(--bg)}
-.m{max-width:85%;padding:8px 12px;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--card);border:1px solid var(--line);align-self:flex-start}
-.m.cliente{align-self:flex-end;background:var(--yo);border-color:transparent}
-.m small{display:block;color:var(--dim);font-size:13px}
-.bot{display:flex;flex-wrap:wrap;gap:8px}
-#est:empty{display:none}#est{padding:10px 14px;border-bottom:1px solid var(--line);font-size:14px}
-.pasos{display:flex;gap:4px;margin-top:6px}.pasos span{flex:1;border-top:5px solid var(--line);padding-top:4px;font-size:13px;color:var(--dim)}.pasos .si{border-color:var(--rosa)}.pasos .hoy{color:var(--ink);font-weight:800}
-.foto{display:block;padding:0;border:0;background:none;margin-bottom:8px;width:100%}.foto img{display:block;width:100%;border-radius:10px;height:230px;object-fit:cover;object-position:top}
-dialog{border:0;border-radius:12px;padding:0;width:min(96vw,820px);max-height:94vh;overflow:auto;background:var(--card)}dialog img{display:block;width:100%}dialog form{position:sticky;bottom:0;background:var(--card)}dialog form button{flex:1}
-.hace{font-size:14px;color:var(--dim)}.hace.tarde{background:var(--rosa);color:#fff;border-radius:6px;padding:1px 8px;font-weight:700}
-body.tab nav,body.tab header p,body.tab #s-cliente,body.tab #s-reparto{display:none!important}
-body.tab main{grid-template-columns:minmax(0,1fr);max-width:none;padding:10px}body.tab #s-cocina{display:flex}body.tab header .papel{display:none}body.tab header{padding-bottom:10px}
-body.tab #cocina{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 14px;align-content:start;font-size:18px}body.tab #cocina:has(.urge){grid-template-columns:repeat(4,minmax(0,1fr));font-size:16px}
-body.tab #cocina .o .bot button:not(.p){font-size:14px;padding:6px 10px}body.tab #cocina h3{font-size:20px;margin-top:0}body.tab #cocina .o>.bot button.p{min-height:56px;font-size:20px;flex:1 1 100%}
-@media(max-width:999px){body.tab #cocina:has(.urge){grid-template-columns:repeat(3,minmax(0,1fr))}body.tab #cocina .urge{grid-column:1/-1}}
-@media(max-width:700px){body.tab #cocina,body.tab #cocina:has(.urge){grid-template-columns:minmax(0,1fr)}}
-.et{display:inline-block;background:var(--sol);color:#3a1f14;border-radius:6px;padding:1px 8px;font-size:14px;margin:4px 4px 0 0}
-.chips button{font-size:14px;font-weight:400}
-#sug{display:flex;gap:8px;overflow-x:auto;padding:8px 12px 0}#sug button{flex:none;font-size:14px;font-weight:400}
-form{display:flex;gap:8px;padding:10px 12px}form input{flex:1}
-.o{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
-.o b{font-weight:800}.o p{margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere}
-.fila{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.bot{margin-top:8px}
-.dim{color:var(--dim);font-size:14px}
-.av{border-color:var(--rosa);border-width:2px}
-.g{border-radius:12px;overflow:hidden;border:1px solid var(--line);margin-bottom:14px}
-.g>div:first-child{background:var(--sol);color:#3a1f14;padding:10px 12px;font-weight:800;font-size:18px}
-.g>div:last-child{padding:12px}
-details{border-top:1px solid var(--line);padding:4px 14px;max-height:45%;overflow:auto}summary{padding:10px 0;cursor:pointer;font-weight:600}
-label.k{display:flex;align-items:center;gap:10px;min-height:44px}label.k input{width:22px;min-height:22px;accent-color:var(--rosa)}
-#err{padding:10px 14px;background:var(--sol);color:#3a1f14}#err:empty{display:none}
-@media(max-width:999px){#s-cliente h2{display:none}nav{display:flex;gap:6px;padding:10px 16px 0}nav button{flex:1;padding:8px 6px}nav button[aria-pressed=true]{background:var(--tealbg);color:#fff;border-color:var(--tealbg)}main{grid-template-columns:minmax(0,1fr);max-width:720px}section{display:none}body[data-v=cliente] #s-cliente,body[data-v=cocina] #s-cocina,body[data-v=reparto] #s-reparto{display:flex}}
-</style></head>
+<link rel="stylesheet" href="./estilos.css"></head>
 <body data-v="cliente">
 <header><div><h1>Pimienta y Sal</h1><p>Simulador: así funcionará en WhatsApp. Haz un pedido como cliente, acéptalo en cocina y entrégalo en reparto.</p></div><div class="papel" style="max-width:none"></div></header>
 <nav id="nav"></nav>
@@ -77,14 +18,15 @@ label.k{display:flex;align-items:center;gap:10px;min-height:44px}label.k input{w
 <dialog id="grande"><img alt="Menú ampliado"><form method="dialog"><button>Cerrar</button></form></dialog>
 <script type="module">
 import config from "./restaurantes/pimienta-y-sal.js";
-import { Restaurante, pesos, PROBLEMAS } from "./nucleo/pedidos.js";
+import { Restaurante, pesos } from "./nucleo/pedidos.js";
+import { esc, boton, vacio, TIPO, htmlCocina, ACCIONES_COCINA } from "./nucleo/vista-cocina.js";
+import { activarAudio, sonar, tiempos, repintar } from "./nucleo/tableta.js";
 import { instrucciones, historial, herramientas } from "./nucleo/agente.js";
 
 const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const SUG = ["Hola, buenos días", "Me das unos chilakiles verdes con uevo estreyado y 2 cafes de oya porfa", "Me das 2 tortas cubanas, una sin cebolla, y un agua de jamaica. Soy Ana, en la 48, pago con 500", "Quiero hablar con una persona"];
 const reloj = () => ({ abierto: new Date("2026-01-05T10:00:00-06:00"), cerrado: new Date("2026-01-05T18:00:00-06:00") })[$("hora").value] ?? new Date();
-let r, yo, tableta = false, audio, conocidos = null, vista = "cliente", sample, error = {}, guardar = () => {};
+let r, yo, tableta = false, conocidos = null, vista = "cliente", sample, error = {}, guardar = () => {};
 const ocupado = new Set();
 
 function nuevoCliente() {
@@ -117,8 +59,6 @@ function decir(texto) {
 }
 
 // ---------- Vistas ----------
-const boton = (a, t, x = "", c = "") => `<button data-a="${a}" data-x="${esc(x)}" class="${c}">${esc(t)}</button>`;
-const vacio = (t) => `<p class="dim">${t}</p>`;
 function pintarChat() {
   const c = r.chat(yo), b = r.borrador(yo);
   $("quien").innerHTML = Object.keys(r.estado.chats).map((t) => { const n = r.cliente(t).nombre; return `<option value="${esc(t)}" ${t === yo ? "selected" : ""}>${esc(t)}${n ? " · " + esc(n) : ""}</option>`; }).join("");
@@ -134,50 +74,18 @@ function pintarChat() {
   $("sug").hidden = c.turno > 0; $("sug").style.display = c.turno ? "none" : "";
   $("sug").innerHTML = SUG.map((s) => boton("sug", s, s)).join("");
 }
-const TIPO = { reposicion: "Reposición", devolucion: "Devolución" };
-const et = (t) => `<span class="et">${esc(t)}</span>`;
-const RAPIDAS = ["Hola, soy del restaurante. ¿Me cuentas qué pasó?", "¿Me mandas una foto de lo que recibiste?", "Dame unos minutos, lo reviso con cocina."];
-const ficha = (p, botones, extra = "") => `<div class="o"><div class="fila"><b>${esc(p.folio)} · ${esc(p.nombre)}${p.tipo ? " · " + TIPO[p.tipo] : ""}</b><span>${esc(r.lugar(p))}</span></div>${p.confirmado ? `<span class="hace" data-t="${Number(p.confirmado)}"></span>` : ""}<p>${esc(r.detalle(p))}</p>${extra}<div class="bot">${botones}</div></div>`;
 function pintarCocina() {
-  const P = (e) => r.estado.pedidos.filter((p) => p.estado === e);
-  const h = Object.entries(r.estado.chats).filter(([, c]) => c.humano), v = P("por_verificar"), k = P("cocina"), nuevos = P("por_aceptar"), q = r.estado.reclamos.filter((x) => x.estado === "abierto");
-  $("ncocina").textContent = `${nuevos.length} por aceptar, ${k.length} preparando`;
-  const listos = P("listo");
+  const v = htmlCocina(r);
+  $("ncocina").textContent = v.conteo;
   $("btab").textContent = tableta ? "Salir de tableta" : "Ver en tableta";
   document.body.classList.toggle("tab", tableta);
+  repintar($("cocina"), v.html);
   // Suena cuando entra algo que cocina debe atender.
-  const pendientes = [...nuevos.map((p) => p.folio), ...h.map(([t]) => "h" + t), ...q.map((x) => "q" + x.folio)];
-  if (conocidos && tableta && pendientes.some((x) => !conocidos.has(x))) { sonar(); $("cocina").scrollTop = 0; }
-  conocidos = new Set(pendientes);
-  const urge =
-    (h.length ? "<h3>Necesitan a una persona</h3>" + h.map(([t, c], i) => `<div class="o av"><b>${esc(t)}</b><p>${esc(c.humano)}</p><p class="dim">Último mensaje: ${esc(c.mensajes.findLast((m) => m.de === "cliente")?.texto)}</p><input id="h${i}" style="width:100%" aria-label="Respuesta para ${esc(t)}" placeholder="Responder"><div class="bot chips">${RAPIDAS.map((x) => `<button data-a="rapida" data-i="h${i}" data-x="${x}">${x}</button>`).join("")}</div><div class="bot"><button class="p" data-a="humano" data-i="h${i}" data-x="${esc(t)}">Responder</button>${boton("devolver", "Devolver al agente", t)}${r.cliente(t).bloqueado ? boton("perdonar", "Permitirle pedir", t) : ""}</div></div>`).join("") : "") +
-    (v.length ? "<h3>Revisar transferencia</h3>" + v.map((p) => ficha(p, boton("deposito", "Ya vi el depósito", p.folio, "t"), `<p class="dim">${pesos(r.total(p))} · ${p.comprobante ? "Mandó comprobante" : "Aún sin comprobante"}</p>`)).join("") : "") +
-    (q.length ? "<h3>Problemas con entregas</h3>" + q.map((x) => `<div class="o av"><b>${esc(x.folio)} · ${esc(r.cliente(x.tel).nombre)}</b><p>${esc(PROBLEMAS[x.problema])}: ${esc(x.detalle)}</p><p class="dim">${x.lineas.map((l) => `${l.cantidad} × ${esc(l.nombre)}`).join(", ")} · ${pesos(x.importe)}. ${x.prefiere ? `Prefiere ${TIPO[x.prefiere].toLowerCase()}.` : ""}</p><div class="bot">${boton("reponer", "Reponer sin costo", x.folio, "p")}${boton("reembolsar", `Devolver ${pesos(x.importe)}`, x.folio, "t")}${boton("noprocede", "No procede", x.folio)}</div></div>`).join("") : "") +
-    "";
-  $("cocina").innerHTML = (urge ? `<div class="urge">${urge}</div>` : "") +
-    "<div><h3>Por aceptar</h3>" + (nuevos.map((p) => { const v = r.respuestaVerificacion(p); return ficha(p,
-      boton("aceptar", "Aceptar", p.folio, "p") + (v === null ? boton("sigue", "Preguntar si sigue en pie", p.folio) : "") + boton("sinproducto", "Falta producto", p.folio) + boton("saturado", "Cocina llena", p.folio) + boton("broma", "Es broma", p.folio),
-      `<div>${r.alertas(p).map(et).join("")}</div><p class="dim">Total ${pesos(r.total(p))}, paga con ${pesos(p.pagaCon ?? r.total(p))}</p>` + (v === null ? "" : `<p>${v ? `Respondió: “${esc(v)}”` : "Esperando su respuesta…"}</p>`)); }).join("") || vacio("No hay pedidos nuevos.")) +
-    "</div><div><h3>Preparando</h3>" + (k.map((p) => ficha(p, boton("listo", "Listo", p.folio, "p") + boton("cancelar", "Cancelar", p.folio))).join("") || vacio("Nada en preparación.")) +
-    "</div><div><h3>Listos para reparto</h3>" + (listos.map((p) => ficha(p, "")).join("") || vacio("Ninguno por ahora.")) + "</div>";
-  tiempos();
+  if (conocidos && tableta && v.pendientes.some((x) => !conocidos.has(x))) { sonar(); $("cocina").scrollTop = 0; }
+  conocidos = new Set(v.pendientes);
+  tiempos(config.minutosAlerta);
 }
-function sonar() {
-  if (!audio) return;
-  for (const [i, f] of [660, 880, 660, 880].entries()) {
-    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * 0.22;
-    o.frequency.value = f; g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
-    o.connect(g).connect(audio.destination); o.start(t); o.stop(t + 0.2);
-  }
-}
-function tiempos() {
-  for (const e of document.querySelectorAll("[data-t]")) {
-    const n = Math.floor((Date.now() - e.dataset.t) / 60000);
-    e.textContent = n < 1 ? "ahora" : `hace ${n} min`;
-    e.classList.toggle("tarde", n >= config.minutosAlerta);
-  }
-}
-setInterval(tiempos, 20000);
+setInterval(() => tiempos(config.minutosAlerta), 20000);
 function pintarReparto() {
   const listos = r.porPunto("listo"), camino = r.porPunto("en_camino"), n = (g) => g.reduce((s, x) => s + x.pedidos.length, 0);
   const cobro = (p) => p.tipo === "devolucion" ? `Entregar ${pesos(p.monto)} al cliente` : p.tipo ? "Reposición, no se cobra" : p.pago === "efectivo" ? `Cobrar ${pesos(r.total(p))} · cambio ${pesos(p.pagaCon - r.total(p))}` : "Ya pagado";
@@ -190,11 +98,8 @@ function pintarReparto() {
   $("nav").innerHTML = [["cliente", "Cliente"], ["cocina", `Cocina ${r.estado.pedidos.filter((p) => ["por_aceptar", "cocina", "por_verificar"].includes(p.estado)).length + Object.values(r.estado.chats).filter((c) => c.humano).length + r.estado.reclamos.filter((x) => x.estado === "abierto").length}`], ["reparto", `Reparto ${n(listos) + n(camino)}`]].map(([v, t]) => `<button data-a="vista" data-x="${v}" aria-pressed="${v === vista}">${t}</button>`).join("");
 }
 function pintar() {
-  const foco = document.activeElement, previos = [...$("cocina").querySelectorAll("input")].map((e) => [e.id, e.value]);
   document.body.dataset.v = vista;
   pintarChat(); pintarCocina(); pintarReparto();
-  for (const [id, v] of previos) if ($(id)) $(id).value = v;
-  if (foco?.id && foco !== document.activeElement) $(foco.id)?.focus();
   guardar();
 }
 const pintarAgotados = () => $("agot").innerHTML = [...r.productos.values()].map((p) => `<label class="k"><input type="checkbox" value="${p.id}" ${r.agotado(p.id) ? "checked" : ""}>${esc(p.nombre)}</label>`).join("");
@@ -202,21 +107,16 @@ const pintarAgotados = () => $("agot").innerHTML = [...r.productos.values()].map
 const acciones = {
   vista: (x) => { vista = x; },
   foto: (x) => { $("grande").firstElementChild.src = x; $("grande").showModal(); },
-  tableta: () => { tableta = !tableta; if (tableta) { audio ??= new (window.AudioContext ?? window.webkitAudioContext)(); audio.resume(); } },
+  tableta: () => { tableta = !tableta; if (tableta) activarAudio(); },
   sug: (x) => decir(x),
-  confirmar: (x) => { r.recibir(yo, "Confirmar"); r.confirmar(yo, Number(x)); },
-  cambiar: () => { r.recibir(yo, "Cambiar algo"); r.enviar(yo, "Claro, ¿qué cambiamos?"); },
+  confirmar: (x) => { if (r.tocarBoton(yo, "confirmar", Number(x))) atender(yo); },
+  cambiar: () => { r.tocarBoton(yo, "cambiar"); },
   comprobante: () => { r.recibir(yo, "[Foto del comprobante]"); r.comprobante(yo); },
   reintentar: () => atender(yo),
-  humano: (x, b) => { const i = $(b.dataset.i), t = i.value.trim(); if (t) { r.responderHumano(x, t); i.value = ""; } },
+  humano: (x, b) => { const i = $(b.dataset.i), t = i.value.trim(); if (t) { ACCIONES_COCINA.humano(r, x, t); i.value = ""; } },
   rapida: (x, b) => { $(b.dataset.i).value = x; $(b.dataset.i).focus(); },
-  devolver: (x) => { if (r.devolverAlAgente(x)) atender(x); },
-  perdonar: (x) => r.perdonar(x),
-  aceptar: (x) => r.aceptar(x), sigue: (x) => r.preguntarSiSigue(x), cancelar: (x) => r.cancelarEnCocina(x),
-  sinproducto: (x) => r.rechazar(x, "producto"), saturado: (x) => r.rechazar(x, "saturado"), broma: (x) => r.rechazar(x, "broma"),
-  reponer: (x) => r.resolver(x, "reposicion"), reembolsar: (x) => r.resolver(x, "devolucion"), noprocede: (x) => r.resolver(x, "rechazado"),
-  norecogido: (x) => r.noRecogido(x),
-  deposito: (x) => r.depositoRecibido(x), listo: (x) => r.listo(x), salir: (x) => r.salir(x),
+  ...Object.fromEntries(Object.entries(ACCIONES_COCINA).filter(([k]) => k !== "humano" && k !== "agotar").map(([k, f]) => [k, (x) => { if (f(r, x)) atender(x); }])),
+  norecogido: (x) => r.noRecogido(x), salir: (x) => r.salir(x),
   yacasi: (x) => r.yaCasi(x), nosale: (x) => r.noSale(x), entregado: (x) => r.entregado(x),
 };
 document.addEventListener("click", (e) => {
@@ -228,7 +128,7 @@ document.addEventListener("click", (e) => {
 $("f").onsubmit = (e) => { e.preventDefault(); const t = $("txt").value.trim(); if (t) { $("txt").value = ""; decir(t); } };
 $("quien").onchange = (e) => { yo = e.target.value; pintar(); };
 $("otro").onclick = () => { nuevoCliente(); pintar(); $("txt").focus(); };
-$("agot").onchange = (e) => { const a = r.estado.agotados, id = e.target.value; e.target.checked ? a.push(id) : a.splice(a.indexOf(id), 1); guardar(); };
+$("agot").onchange = (e) => { r.agotar(e.target.value, e.target.checked); guardar(); };
 
 let borrar = 0;
 $("cero").onclick = (e) => {

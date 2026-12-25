@@ -1,1 +1,15 @@
-{ "name": "pedidos-sin-caos", "private": true, "type": "module", "scripts": { "test": "node --test" } }
+{
+  "name": "pedidos-sin-caos",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "start": "node --env-file-if-exists=.env servidor/iniciar.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0"
+  },
+  "engines": {
+    "node": ">=22.9"
+  }
+}

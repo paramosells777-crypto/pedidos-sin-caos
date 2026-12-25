@@ -1,0 +1,85 @@
+// Puertas de entrada: avisos de Meta y pantalla de cocina.
+import { createServer } from "node:http";
+import { createHmac, createHash, timingSafeEqual } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { firmaValida } from "./whatsapp.js";
+
+const RAIZ = new URL("../", import.meta.url);
+const PUBLICOS = { "/estilos.css": "text/css", "/nucleo/tableta.js": "text/javascript", "/servidor/cocina.js": "text/javascript" };
+const iguales = (a, b) => timingSafeEqual(createHash("sha256").update(String(a)).digest(), createHash("sha256").update(String(b)).digest());
+const DIAS = 30;
+
+async function leer(q, max = 1_000_000) {
+  const partes = []; let n = 0;
+  for await (const p of q) { n += p.length; if (n > max) throw Object.assign(new Error("Demasiado grande"), { estado: 413 }); partes.push(p); }
+  return Buffer.concat(partes);
+}
+
+// `locales`: Map de id de teléfono de WhatsApp → Local. La pantalla atiende a `local`.
+export function crearWeb({ locales, local, secreto, verificacion, clave, segura = true }) {
+  const firmar = (v) => `${v}.${createHmac("sha256", secreto).update(`cocina:${clave}:${v}`).digest("base64url")}`;
+  const dentro = (q) => {
+    const c = /(?:^|;\s*)cocina=([^;]+)/.exec(q.headers.cookie ?? "")?.[1] ?? "", v = c.split(".")[0];
+    return Number(v) > Date.now() && iguales(c, firmar(v));
+  };
+  let fallos = [];
+
+  async function atender(q, s) {
+    const url = new URL(q.url, "http://x"), ruta = url.pathname;
+    const responder = (estado, cuerpo = "", tipo = "text/plain; charset=utf-8", extra = {}) => { s.writeHead(estado, { "content-type": tipo, "cache-control": "no-store", "x-content-type-options": "nosniff", ...extra }); s.end(cuerpo); };
+    const pagina = async (archivo, estado = 200) => responder(estado, await readFile(new URL(archivo, RAIZ)), "text/html; charset=utf-8", { "content-security-policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'", "referrer-policy": "no-referrer" });
+
+    if (ruta === "/salud") return responder(200, "ok");
+    if (ruta === "/webhook" && q.method === "GET") {
+      const p = url.searchParams, ok = p.get("hub.mode") === "subscribe" && iguales(p.get("hub.verify_token"), verificacion);
+      return ok ? responder(200, p.get("hub.challenge") ?? "") : responder(403);
+    }
+    if (ruta === "/webhook" && q.method === "POST") {
+      const cuerpo = await leer(q, 5_000_000);
+      if (!firmaValida(cuerpo, q.headers["x-hub-signature-256"], secreto)) return responder(401);
+      for (const e of JSON.parse(cuerpo).entry ?? []) for (const c of e.changes ?? [])
+        if (c.field === "messages") locales.get(c.value?.metadata?.phone_number_id)?.entrar(c.value);
+      return responder(200);
+    }
+    if (PUBLICOS[ruta] && q.method === "GET") return responder(200, await readFile(new URL("." + ruta, RAIZ)), PUBLICOS[ruta] + "; charset=utf-8");
+
+    if (ruta === "/entrar" && q.method === "POST") {
+      fallos = fallos.filter((t) => Date.now() - t < 600e3);
+      if (fallos.length >= 10) return responder(429, "Demasiados intentos. Espera 10 minutos.");
+      if (!iguales(new URLSearchParams(String(await leer(q, 2000))).get("clave") ?? "", clave)) { fallos.push(Date.now()); return pagina("servidor/entrar.html", 401); }
+      return responder(303, "", undefined, { location: "/cocina", "set-cookie": `cocina=${firmar(Date.now() + DIAS * 864e5)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${DIAS * 86400}${segura ? "; Secure" : ""}` });
+    }
+    if (ruta === "/") return responder(302, "", undefined, { location: "/cocina" });
+    if (ruta !== "/cocina" && !ruta.startsWith("/cocina/")) return responder(404);
+    if (!dentro(q)) return ruta === "/cocina" ? pagina("servidor/entrar.html") : responder(401, "Vuelve a entrar.");
+
+    if (ruta === "/cocina") return pagina("servidor/cocina.html");
+    if (ruta === "/cocina/datos") return responder(200, JSON.stringify({ nombre: local.config.nombre, minutosAlerta: local.config.minutosAlerta, productos: [...local.r.productos.values()].map((p) => [p.id, p.nombre]) }), "application/json");
+    if (ruta === "/cocina/vivo") {
+      s.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", "x-accel-buffering": "no" });
+      const mandar = (v) => s.write(`data: ${v}\n\n`);
+      mandar(JSON.stringify(local.vista()));
+      local.pantallas.add(mandar);
+      const latido = setInterval(() => s.write("event: latido\ndata: 1\n\n"), 15000);
+      s.on("close", () => { clearInterval(latido); local.pantallas.delete(mandar); });
+      return;
+    }
+    if (ruta === "/cocina/accion" && q.method === "POST") {
+      if (!q.headers["content-type"]?.startsWith("application/json")) return responder(415);
+      const { a, x, texto } = JSON.parse(await leer(q, 20000));
+      try { local.accion(String(a), String(x), texto); return responder(200, "ok"); }
+      catch (e) { return responder(409, e.message); }
+    }
+    const foto = /^\/cocina\/foto\/([\w.-]+)$/.exec(ruta)?.[1];
+    if (foto && local.tieneFoto(foto)) {
+      const f = await local.whatsapp.foto(foto);
+      if (!/^image\/(jpeg|png|webp)$/.test(f.tipo)) return responder(415);
+      return responder(200, f.datos, f.tipo, { "cache-control": "private, max-age=3600" });
+    }
+    return responder(404);
+  }
+  return createServer((q, s) => atender(q, s).catch((e) => {
+    if (!e.estado) console.error("Error atendiendo", q.method, q.url?.split("?")[0], e.message);
+    if (!s.headersSent) { s.writeHead(e.estado ?? 500); s.end(); } else s.destroy();
+  }));
+}

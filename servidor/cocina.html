@@ -1,0 +1,7 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#c9145a"><title>Cocina</title><link rel="stylesheet" href="/estilos.css">
+<style>#corte{background:#f9a825;color:#3a1f14;padding:12px 16px;font-weight:700;font-size:18px}#corte[hidden]{display:none}</style></head>
+<body class="tab" data-v="cocina">
+<header><div><h1 id="nombre">Cocina</h1></div></header>
+<div id="corte" role="alert" hidden>Sin conexión: pueden faltar pedidos en esta pantalla. Revisa el internet.</div>
+<main><section id="s-cocina"><div class="top"><h2>Cocina</h2><span class="dim" id="conteo"></span><button class="p" id="turno">Iniciar turno</button></div><div class="roll" id="cocina"></div><div id="err"></div><details><summary>Marcar productos agotados</summary><div id="agot"></div></details></section></main>
+<script type="module" src="/servidor/cocina.js"></script></body></html>
