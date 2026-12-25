@@ -21,6 +21,8 @@ export default {
   alertaPedido: { total: 1000, piezas: 15 }, // desde aquí, cocina ve "pedido grande"
   maxFaltas: 2, // bromas o pedidos no recogidos antes de pedir autorización
   reclamoHoras: 3, // tiempo para reportar un problema después de la entrega
+  responsable: null, // para el aviso de privacidad: nombre completo o razón social del dueño
+  domicilio: null, // para el aviso de privacidad: calle, número y colonia
 
   minutosAlerta: 15, // en la tableta, un pedido se marca si lleva más de esto
   paginasMenu: [

@@ -17,11 +17,12 @@ export class WhatsApp {
     Object.assign(this, { token, telefonoId, raiz: `${base}/${version}`, pausa });
     this.subidas = new Map(); // archivo → id de la imagen en Meta
   }
-  async #pedir(ruta, opciones = {}) {
+  // Cualquier consulta a Meta. `token`: otro permiso en lugar del normal, o null para no mandar ninguno.
+  async pedir(ruta, { token = this.token, headers, ...opciones } = {}) {
     for (let intento = 1; ; intento++) {
       let error;
       try {
-        const x = await fetch(`${this.raiz}/${ruta}`, { ...opciones, headers: { ...opciones.headers, authorization: `Bearer ${this.token}` }, signal: AbortSignal.timeout(20000) });
+        const x = await fetch(`${this.raiz}/${ruta}`, { ...opciones, headers: { ...headers, ...(token && { authorization: `Bearer ${token}` }) }, signal: AbortSignal.timeout(20000) });
         const datos = await x.json().catch(() => ({}));
         if (x.ok) return datos;
         error = Object.assign(new Error(datos.error?.message ?? `WhatsApp respondió ${x.status}`), { codigo: datos.error?.code, reintentar: x.status === 429 || x.status >= 500 });
@@ -31,10 +32,11 @@ export class WhatsApp {
     }
   }
   #json(cuerpo) {
-    return this.#pedir(`${this.telefonoId}/messages`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ messaging_product: "whatsapp", ...cuerpo }) });
+    return this.pedir(`${this.telefonoId}/messages`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ messaging_product: "whatsapp", ...cuerpo }) });
   }
   async #mandar(tel, cuerpo) {
-    const a = (to) => this.#json({ recipient_type: "individual", to, ...cuerpo });
+    // Quien oculta su número no tiene teléfono sino una clave de WhatsApp, como "MX.1349…".
+    const a = (to) => this.#json({ recipient_type: "individual", [/^\d+$/.test(to) ? "to" : "recipient"]: to, ...cuerpo });
     let x;
     try { x = await a(tel); }
     catch (e) {
@@ -50,7 +52,7 @@ export class WhatsApp {
     const f = new FormData();
     f.set("messaging_product", "whatsapp"); f.set("type", "image/png");
     f.set("file", new Blob([await readFile(ruta)], { type: "image/png" }), basename(ruta));
-    const { id } = await this.#pedir(`${this.telefonoId}/media`, { method: "POST", body: f });
+    const { id } = await this.pedir(`${this.telefonoId}/media`, { method: "POST", body: f });
     this.subidas.set(ruta, { id, hora: Date.now() });
     return id;
   }
@@ -77,7 +79,7 @@ export class WhatsApp {
     await this.#json({ status: "read", message_id: mensajeId, typing_indicator: { type: "text" } }).catch(() => {});
   }
   async foto(id) {
-    const { url, mime_type } = await this.#pedir(encodeURIComponent(id));
+    const { url, mime_type } = await this.pedir(encodeURIComponent(id));
     const x = await fetch(url, { headers: { authorization: `Bearer ${this.token}` }, signal: AbortSignal.timeout(20000) });
     if (!x.ok) throw new Error("No se pudo bajar la foto.");
     return { tipo: mime_type, datos: Buffer.from(await x.arrayBuffer()) };

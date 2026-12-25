@@ -3,6 +3,7 @@ import { pesos, PROBLEMAS } from "./pedidos.js";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 export const boton = (a, t, x = "", c = "") => `<button data-a="${a}" data-x="${esc(x)}" class="${c}">${esc(t)}</button>`;
+export const verTel = (t) => (/^[A-Z]{2}\./.test(t) ? "(número oculto)" : t);
 export const vacio = (t) => `<p class="dim">${t}</p>`;
 export const TIPO = { reposicion: "Reposición", devolucion: "Devolución" };
 const et = (t) => `<span class="et">${esc(t)}</span>`;
@@ -23,6 +24,7 @@ export const ACCIONES_COCINA = {
   noprocede: (r, x) => { r.resolver(x, "rechazado"); },
   perdonar: (r, x) => { r.perdonar(x); },
   devolver: (r, x) => r.devolverAlAgente(x),
+  olvidar: (r, x) => { r.olvidar(x); },
   humano: (r, x, texto) => { r.responderHumano(x, texto); },
   agotar: (r, x, si) => { r.agotar(x, Boolean(si)); },
 };
@@ -36,7 +38,7 @@ export function htmlCocina(r, { avisos = "", foto = () => "" } = {}) {
 
   const persona = ([t, c]) => {
     const id = "h" + esc(t.replace(/\W/g, "")), nombre = r.cliente(t).nombre, m = c.mensajes.findLast((x) => x.de === "cliente");
-    return `<div class="o av"><b>${nombre ? esc(nombre) + " · " : ""}${esc(t)}</b><p>${esc(c.humano)}</p><p class="dim">Último mensaje: ${esc(m?.texto)}</p>${m ? foto(m) : ""}<input id="${id}" style="width:100%" aria-label="Respuesta para ${esc(t)}" placeholder="Responder"><div class="bot chips">${RAPIDAS.map((x) => `<button data-a="rapida" data-i="${id}" data-x="${x}">${x}</button>`).join("")}</div><div class="bot"><button class="p" data-a="humano" data-i="${id}" data-x="${esc(t)}">Responder</button>${boton("devolver", "Devolver al agente", t)}${r.cliente(t).bloqueado ? boton("perdonar", "Permitirle pedir", t) : ""}</div></div>`;
+    return `<div class="o av"><b>${nombre ? esc(nombre) + " · " : ""}${esc(verTel(t))}</b><p>${esc(c.humano)}</p><p class="dim">Último mensaje: ${esc(m?.texto)}</p>${m ? foto(m) : ""}<input id="${id}" style="width:100%" aria-label="Respuesta para ${esc(nombre ?? verTel(t))}" placeholder="Responder"><div class="bot chips">${RAPIDAS.map((x) => `<button data-a="rapida" data-i="${id}" data-x="${x}">${x}</button>`).join("")}</div><div class="bot"><button class="p" data-a="humano" data-i="${id}" data-x="${esc(t)}">Responder</button>${boton("devolver", "Devolver al agente", t)}${r.cliente(t).bloqueado ? boton("perdonar", "Permitirle pedir", t) : ""}${boton("olvidar", "Borrar sus datos", t)}</div></div>`;
   };
   const deposito = (p) => ficha(p, boton("deposito", "Ya vi el depósito", p.folio, "t"), `<p class="dim">${pesos(r.total(p))} · ${p.comprobante ? "Mandó comprobante" : "Aún sin comprobante"}</p>`);
   const reclamo = (x) => `<div class="o av"><b>${esc(x.folio)} · ${esc(r.cliente(x.tel).nombre)}</b><p>${esc(PROBLEMAS[x.problema])}: ${esc(x.detalle)}</p><p class="dim">${x.lineas.map((l) => `${l.cantidad} × ${esc(l.nombre)}`).join(", ")} · ${pesos(x.importe)}. ${x.prefiere ? `Prefiere ${TIPO[x.prefiere].toLowerCase()}.` : ""}</p><div class="bot">${boton("reponer", "Reponer sin costo", x.folio, "p")}${boton("reembolsar", `Devolver ${pesos(x.importe)}`, x.folio, "t")}${boton("noprocede", "No procede", x.folio)}</div></div>`;

@@ -13,6 +13,7 @@ import { WhatsApp } from "../servidor/whatsapp.js";
 import { crearAgente } from "../servidor/claude.js";
 import { Local } from "../servidor/local.js";
 import { crearWeb } from "../servidor/web.js";
+import { Conexion } from "../servidor/conexion.js";
 
 const SECRETO = "secreto", CLAVE = "cocina-123", ANA = "5214770000001", REPA = "5214779999999";
 const limpiar = [];
@@ -21,12 +22,53 @@ const escuchar = (s) => new Promise((ok) => s.listen(0, "127.0.0.1", () => { lim
 const cuerpo = async (q) => { const p = []; for await (const x of q) p.push(x); return Buffer.concat(p); };
 const hasta = async (f, que = "condición") => { for (let i = 0; i < 300; i++) { const x = f(); if (x) return x; await new Promise((ok) => setTimeout(ok, 10)); } throw new Error("No pasó: " + que); };
 
-async function montar({ guion = () => ({ texto: "Hola" }), carpeta, meta = () => null } = {}) {
+// La parte de Meta que administra la app. `tokens`: cuánto le queda a cada permiso, en ms; 0 no vence.
+function appDeMeta(inicio = {}) {
+  const app = { tokens: { token: 864e5 }, secreto: SECRETO, general: null, desvio: null, enlazada: false, cuentas: { 70: ["222"], 71: ["111"] }, cambios: [], ...inicio };
+  app.atender = async (q, c) => {
+    const url = new URL(q.url, "http://x"), ruta = url.pathname.slice(4), p = url.searchParams, aut = q.headers.authorization?.slice(7), d = new URLSearchParams(String(c)), crear = q.method === "POST";
+    const mal = (code, message) => [400, { error: { code, message } }], bien = (x) => [200, x];
+    if (crear && !/^111\//.test(ruta)) app.cambios.push(ruta);
+    if (ruta === "debug_token") {
+      assert.equal(p.get("input_token"), aut);
+      if (!(aut in app.tokens)) return mal(190, "Session has expired");
+      return bien({ data: { app_id: "9", is_valid: true, expires_at: app.tokens[aut] && Math.floor((Date.now() + app.tokens[aut]) / 1000), scopes: ["whatsapp_business_management", "whatsapp_business_messaging"], granular_scopes: [{ scope: "whatsapp_business_management", target_ids: Object.keys(app.cuentas) }] } });
+    }
+    if (ruta === "oauth/access_token") {
+      assert.equal(aut, undefined); assert.deepEqual([p.get("grant_type"), p.get("client_id"), p.get("client_secret")], ["fb_exchange_token", "9", app.secreto]); assert.ok(p.get("fb_exchange_token") in app.tokens);
+      app.cambios.push(ruta); app.tokens.largo = 60 * 864e5; return bien({ access_token: "largo", token_type: "bearer", expires_in: 60 * 86400 });
+    }
+    if (ruta === "9/subscriptions") {
+      if (aut !== "9|" + app.secreto) return mal(190, "Invalid OAuth access token signature.");
+      if (!crear) return bien({ data: app.general ? [{ object: "whatsapp_business_account", callback_url: app.general, active: true, fields: [{ name: "messages", version: "v1" }] }] : [] });
+      assert.equal(d.get("object"), "whatsapp_business_account"); assert.equal(d.get("fields"), "messages");
+      // Meta abre la dirección antes de aceptarla.
+      if (!d.get("callback_url").startsWith("https://127.0.0.1")) return mal(2200, "Callback verification failed");
+      const eco = await fetch(`${d.get("callback_url").replace("https", "http")}?${new URLSearchParams({ "hub.mode": "subscribe", "hub.challenge": "55", "hub.verify_token": d.get("verify_token") })}`);
+      if ((await eco.text()) !== "55") return mal(2200, "Callback verification failed");
+      app.general = d.get("callback_url"); return bien({ success: true });
+    }
+    if (!(aut in app.tokens)) return mal(190, "Session has expired");
+    if (ruta === "111") return bien({ id: "111", display_phone_number: "+1 555 010 0000" });
+    const [cuenta, que] = ruta.split("/");
+    if (que === "phone_numbers") return app.cuentas[cuenta] ? bien({ data: app.cuentas[cuenta].map((id) => ({ id })) }) : mal(100, "Unsupported get request");
+    if (que === "subscribed_apps") {
+      if (!crear) return bien({ data: app.enlazada ? [{ whatsapp_business_api_data: { id: "9", name: "Pedidos" }, ...(app.desvio && { override_callback_uri: app.desvio }) }] : [] });
+      const otra = d.get("override_callback_uri");
+      if (otra && !app.enlazada) return mal(100, "App must be subscribed first");
+      app.enlazada = cuenta; app.desvio = otra; return bien({ success: true });
+    }
+  };
+  return app;
+}
+
+async function montar({ guion = () => ({ texto: "Hola" }), carpeta, meta = () => null, app, disco = "/dev", probarIA = async () => {}, repartidores = ["52 477 999 9999"] } = {}) {
   const enviados = [], pedidosClaude = [];
   let n = 0;
   const graph = await escuchar(createServer(async (q, s) => {
     const c = await cuerpo(q), json = (e, x) => { s.writeHead(e, { "content-type": "application/json" }); s.end(JSON.stringify(x)); };
-    assert.equal(q.headers.authorization, "Bearer token");
+    const x = await app?.atender(q, c); if (x) return json(...x);
+    if (!app) assert.equal(q.headers.authorization, "Bearer token");
     if (q.url.endsWith("/media")) return json(200, { id: "img" + ++n });
     const m = JSON.parse(c);
     if (m.status) return json(200, { success: true });
@@ -42,15 +84,17 @@ async function montar({ guion = () => ({ texto: "Hola" }), carpeta, meta = () =>
       stop_reason: x.usar ? "tool_use" : "end_turn", content: x.usar ? x.usar.map(([name, input]) => ({ type: "tool_use", id: "toolu_" + ++n, name, input })) : [{ type: "text", text: x.texto }] }));
   }));
   if (!carpeta) { carpeta = mkdtempSync(join(tmpdir(), "pedidos-")); limpiar.push(() => rmSync(carpeta, { recursive: true, force: true })); }
-  const local = new Local({ config, almacen: new Almacen(carpeta, config.id), whatsapp: new WhatsApp({ token: "token", telefonoId: "111", base: graph, version: "v1", pausa: 1 }),
-    responder: crearAgente({ cliente: new Anthropic({ apiKey: "x", baseURL: claude, maxRetries: 0 }) }), repartidores: ["52 477 999 9999"], espera: 20, ahora: () => new Date("2026-01-05T10:00:00-06:00") });
+  const whatsapp = new WhatsApp({ token: "token", telefonoId: "111", base: graph, version: "v1", pausa: 1 });
+  const conexion = app && new Conexion({ whatsapp, secreto: SECRETO, verificacion: "verifica", carpeta: disco, almacen: new Almacen(carpeta, "permiso"), probarIA });
+  const local = new Local({ config, almacen: new Almacen(carpeta, config.id), whatsapp, conexion,
+    responder: crearAgente({ cliente: new Anthropic({ apiKey: "x", baseURL: claude, maxRetries: 0 }) }), repartidores, espera: 20, ahora: () => new Date("2026-01-05T10:00:00-06:00") });
   const web = await escuchar(crearWeb({ locales: new Map([["111", local]]), local, secreto: SECRETO, verificacion: "verifica", clave: CLAVE, segura: false }));
   local.arrancar();
   const avisar = (value, firma) => { const b = JSON.stringify({ entry: [{ changes: [{ field: "messages", value: { metadata: { phone_number_id: "111" }, ...value } }] }] });
     return fetch(web + "/webhook", { method: "POST", body: b, headers: { "x-hub-signature-256": firma ?? "sha256=" + createHmac("sha256", SECRETO).update(b).digest("hex") } }).then((x) => x.status); };
   const texto = (from, body, id = "in" + ++n) => avisar({ messages: [{ id, from, type: "text", text: { body } }] });
   const tocar = (from, id, title = "x") => avisar({ messages: [{ id: "in" + ++n, from, type: "interactive", interactive: { type: "button_reply", button_reply: { id, title } } }] });
-  const a = (tel) => enviados.filter((m) => m.to === tel);
+  const a = (tel) => enviados.filter((m) => (m.to ?? m.recipient) === tel);
   const textoDe = (m) => m.text?.body ?? m.interactive?.body.text ?? m.image?.caption ?? "";
   const botones = (tel) => a(tel).flatMap((m) => m.interactive?.action.buttons.map((b) => b.reply) ?? []);
   const espera = (tel, re) => hasta(() => a(tel).find((m) => re.test(textoDe(m))), `${tel} recibe ${re}`);
@@ -171,4 +215,88 @@ test("al reiniciar no pierde pedidos ni mensajes pendientes", async () => {
   await dos.espera(ANA, /mensaje pendiente/);
   assert.equal(dos.enviados.length, 1, "no repite lo ya enviado");
   assert.equal(dos.local.r.estado.pedidos[0].estado, "por_aceptar");
+});
+
+// ---------- Conexión con Meta ----------
+const abrirTableta = async (web) => {
+  const cookie = (await fetch(web + "/entrar", { method: "POST", body: new URLSearchParams({ clave: CLAVE + " " }), redirect: "manual" })).headers.get("set-cookie").split(";")[0];
+  const vivo = await fetch(web + "/cocina/vivo", { headers: { cookie } }); limpiar.push(() => vivo.body.cancel());
+  return cookie;
+};
+const revisada = (s) => hasta(() => s.local.pasos && !s.local.revisando, "revisión terminada");
+const falta = (s) => s.local.pasos.filter((p) => !p.bien).map((p) => p.titulo);
+
+test("se conecta sola con Meta al abrir la tableta y dice qué falta", async () => {
+  const app = appDeMeta(), s = await montar({ app, disco: "/" }), url = s.web.replace("http", "https");
+  await revisada(s);
+  assert.equal(s.local.whatsapp.token, "largo", "cambia el permiso de 24 horas en cuanto arranca");
+  assert.equal(app.general, null, "sin saber su dirección no toca la app");
+  const cookie = await abrirTableta(s.web);
+  await hasta(() => app.enlazada && !s.local.revisando);
+  assert.equal(app.general, url + "/webhook"); assert.equal(app.enlazada, "71", "la cuenta que tiene nuestro número"); assert.equal(app.desvio, null);
+  assert.deepEqual(falta(s), ["Disco para guardar los pedidos"]);
+  let { html } = s.local.vista();
+  assert.match(html, /Falta: Disco/); assert.match(html, /Falta: el primer mensaje/); assert.match(html, /\+1 555 010 0000/);
+  for (const ruta of ["/privacidad", "/borrar-datos"]) {
+    assert.ok(html.includes(new URL(url).host + ruta) || html.includes(ruta));
+    const x = await fetch(s.web + ruta); assert.equal(x.status, 200); assert.match(await x.text(), /Pimienta y Sal[\s\S]*borrar mis datos/);
+  }
+  assert.doesNotMatch(html, /largo|secreto|verifica/, "no enseña claves");
+
+  const antes = app.cambios.length;
+  assert.equal((await fetch(s.web + "/cocina/accion", { method: "POST", headers: { cookie, "content-type": "application/json" }, body: JSON.stringify({ a: "revisar", x: "" }) })).status, 200);
+  await revisada(s); assert.equal(app.cambios.length, antes, "no repite lo que ya quedó");
+  await s.texto(ANA, "hola"); await s.espera(ANA, /^Hola$/);
+  ({ html } = s.local.vista()); assert.doesNotMatch(html, /primer mensaje/); assert.match(html, /Falta: Disco/);
+
+  // Al reiniciar usa el permiso largo aunque el corto ya haya vencido.
+  delete app.tokens.token;
+  const t = await montar({ app, carpeta: s.carpeta }); await revisada(t);
+  assert.equal(t.local.whatsapp.token, "largo"); assert.deepEqual(falta(t), []); assert.doesNotMatch(t.local.vista().html, /Conexión/);
+});
+
+test("si la app ya le avisa a otro restaurante, solo desvía los mensajes de esta cuenta", async () => {
+  const app = appDeMeta({ general: "https://otro.example/webhook" }), s = await montar({ app });
+  await s.local.revisar("https://yo.example");
+  await hasta(() => app.desvio && !s.local.revisando);
+  assert.equal(app.general, "https://otro.example/webhook"); assert.equal(app.desvio, "https://yo.example/webhook");
+  const n = app.cambios.length; await s.local.revisar(); assert.equal(app.cambios.length, n);
+});
+
+test("explica en español lo que está mal conectado", async () => {
+  const caso = async (opciones, titulo, re) => {
+    const s = await montar(opciones); await s.local.revisar("https://yo.example"); await hasta(() => !s.local.revisando);
+    const p = s.local.pasos.find((x) => x.titulo === titulo); assert.equal(p.bien, false, titulo); assert.match(p.texto, re); assert.match(s.local.vista().html, new RegExp("Falta: " + titulo));
+    return s;
+  };
+  await caso({ app: appDeMeta({ tokens: {} }) }, "Permiso de WhatsApp", /Venció.*WHATSAPP_TOKEN/);
+  const mala = appDeMeta({ secreto: "otra" }); await caso({ app: mala }, "Clave secreta de la app", /WHATSAPP_APP_SECRET.*signature/); assert.deepEqual(mala.cambios, []);
+  await caso({ app: appDeMeta() }, "Entrada de mensajes", /no aceptó la dirección https:\/\/yo\.example\/webhook/);
+  await caso({ app: appDeMeta({ general: "https://yo.example/webhook", cuentas: { 70: ["222"] } }) }, "Entrada de mensajes", /WHATSAPP_WABA_ID/);
+  await caso({ app: appDeMeta(), probarIA: async () => { throw Object.assign(new Error("invalid x-api-key"), { status: 401 }); } }, "Asistente de Claude", /ANTHROPIC_API_KEY/);
+  await caso({ app: appDeMeta(), probarIA: async () => { throw Object.assign(new Error("Your credit balance is too low"), { status: 400 }); } }, "Asistente de Claude", /No hay saldo/);
+});
+
+test("clientes con el número oculto y repartidor escrito sin lada", async () => {
+  const s = await montar({ repartidores: ["477 999 9999"] }), OCULTO = "MX.1349120865";
+  const manda = (m) => s.avisar({ messages: [{ type: "text", ...m }] });
+  await manda({ id: "o1", from_user_id: OCULTO, text: { body: "hola" } }); await s.espera(OCULTO, /^Hola$/);
+  assert.equal(s.a(OCULTO)[0].to, undefined); assert.equal(s.a(OCULTO)[0].recipient, OCULTO);
+  await manda({ id: "o2", from: ANA, from_user_id: OCULTO, text: { body: "otra vez" } }); await hasta(() => s.a(OCULTO).length === 2);
+  assert.deepEqual(Object.keys(s.local.r.estado.chats), [OCULTO], "una sola conversación");
+  s.local.r.pasarAHumano(OCULTO, "ayuda"); assert.match(s.local.vista().html, /número oculto/);
+  await s.texto(REPA, "hola"); await s.espera("524779999999", /Turno iniciado/);
+});
+
+test("borrar los datos de un cliente", async () => {
+  const s = await montar({ guion: ordenar }), { r } = s.local;
+  await s.texto(ANA, "x"); await s.espera(ANA, /Total/); await s.tocar(ANA, s.botones(ANA)[0].id); await s.espera(ANA, /Recibí tu pedido/);
+  assert.throws(() => s.local.accion("olvidar", ANA), /sin terminar/);
+  s.local.accion("aceptar", "P-101"); s.local.accion("listo", "P-101"); r.salir("Puerta 48"); r.yaCasi("Puerta 48"); r.entregado("P-101");
+  await s.texto("5214770000002", "x"); await s.espera("5214770000002", /Total/); await hasta(() => !s.local.enviando.size);
+  r.estado.pedidos[0].lineas[0].notas = "alergia a la nuez";
+  s.local.accion("olvidar", ANA);
+  const guardado = JSON.stringify(s.local.almacen.leer());
+  assert.doesNotMatch(guardado, new RegExp(ANA + "|nuez")); assert.equal(r.estado.pedidos[0].nombre, null); assert.equal(r.total(r.estado.pedidos[0]), 140, "las cuentas no cambian");
+  assert.match(guardado, /5214770000002/); assert.throws(() => s.local.accion("olvidar", ANA), /no existe/);
 });

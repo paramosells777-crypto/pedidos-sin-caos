@@ -3,7 +3,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaTool } from "@anthropic-ai/sdk/helpers/beta/json-schema";
 import { instrucciones, historial, herramientas } from "../nucleo/agente.js";
 
-export function crearAgente({ cliente = new Anthropic({ timeout: 45000 }), modelo = "claude-haiku-5-5" } = {}) {
+export function crearAgente({ clave, cliente = new Anthropic({ apiKey: clave, timeout: 45000 }), modelo = "claude-haiku-5-5" } = {}) {
   // Regresa el texto para el cliente, o null si el sistema ya le contestó. `alCambiar` corre después de cada herramienta.
   return async function responder(r, tel, alCambiar = () => {}) {
     const turno = {};

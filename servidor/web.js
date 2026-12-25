@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import { createHmac, createHash, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { firmaValida } from "./whatsapp.js";
+import { privacidad } from "./privacidad.js";
 
 const RAIZ = new URL("../", import.meta.url);
 const PUBLICOS = { "/estilos.css": "text/css", "/nucleo/tableta.js": "text/javascript", "/servidor/cocina.js": "text/javascript" };
@@ -22,12 +23,15 @@ export function crearWeb({ locales, local, secreto, verificacion, clave, segura 
     const c = /(?:^|;\s*)cocina=([^;]+)/.exec(q.headers.cookie ?? "")?.[1] ?? "", v = c.split(".")[0];
     return Number(v) > Date.now() && iguales(c, firmar(v));
   };
+  // Dirección pública, tomada de quien ya entró con la clave.
+  const origen = (q) => (/^[a-z0-9.-]+(:\d+)?$/i.test(q.headers.host ?? "") ? "https://" + q.headers.host : undefined);
   let fallos = [];
 
   async function atender(q, s) {
     const url = new URL(q.url, "http://x"), ruta = url.pathname;
     const responder = (estado, cuerpo = "", tipo = "text/plain; charset=utf-8", extra = {}) => { s.writeHead(estado, { "content-type": tipo, "cache-control": "no-store", "x-content-type-options": "nosniff", ...extra }); s.end(cuerpo); };
-    const pagina = async (archivo, estado = 200) => responder(estado, await readFile(new URL(archivo, RAIZ)), "text/html; charset=utf-8", { "content-security-policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'", "referrer-policy": "no-referrer" });
+    const html = (estado, cuerpo) => responder(estado, cuerpo, "text/html; charset=utf-8", { "content-security-policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'", "referrer-policy": "no-referrer" });
+    const pagina = async (archivo, estado = 200) => html(estado, await readFile(new URL(archivo, RAIZ)));
 
     if (ruta === "/salud") return responder(200, "ok");
     if (ruta === "/webhook" && q.method === "GET") {
@@ -41,12 +45,13 @@ export function crearWeb({ locales, local, secreto, verificacion, clave, segura 
         if (c.field === "messages") locales.get(c.value?.metadata?.phone_number_id)?.entrar(c.value);
       return responder(200);
     }
+    if (ruta === "/privacidad" || ruta === "/borrar-datos") return html(200, privacidad(local.config));
     if (PUBLICOS[ruta] && q.method === "GET") return responder(200, await readFile(new URL("." + ruta, RAIZ)), PUBLICOS[ruta] + "; charset=utf-8");
 
     if (ruta === "/entrar" && q.method === "POST") {
       fallos = fallos.filter((t) => Date.now() - t < 600e3);
       if (fallos.length >= 10) return responder(429, "Demasiados intentos. Espera 10 minutos.");
-      if (!iguales(new URLSearchParams(String(await leer(q, 2000))).get("clave") ?? "", clave)) { fallos.push(Date.now()); return pagina("servidor/entrar.html", 401); }
+      if (!iguales(new URLSearchParams(String(await leer(q, 2000))).get("clave")?.trim() ?? "", clave)) { fallos.push(Date.now()); return pagina("servidor/entrar.html", 401); }
       return responder(303, "", undefined, { location: "/cocina", "set-cookie": `cocina=${firmar(Date.now() + DIAS * 864e5)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${DIAS * 86400}${segura ? "; Secure" : ""}` });
     }
     if (ruta === "/") return responder(302, "", undefined, { location: "/cocina" });
@@ -60,6 +65,7 @@ export function crearWeb({ locales, local, secreto, verificacion, clave, segura 
       const mandar = (v) => s.write(`data: ${v}\n\n`);
       mandar(JSON.stringify(local.vista()));
       local.pantallas.add(mandar);
+      local.alAbrir(origen(q));
       const latido = setInterval(() => s.write("event: latido\ndata: 1\n\n"), 15000);
       s.on("close", () => { clearInterval(latido); local.pantallas.delete(mandar); });
       return;
@@ -67,6 +73,7 @@ export function crearWeb({ locales, local, secreto, verificacion, clave, segura 
     if (ruta === "/cocina/accion" && q.method === "POST") {
       if (!q.headers["content-type"]?.startsWith("application/json")) return responder(415);
       const { a, x, texto } = JSON.parse(await leer(q, 20000));
+      if (a === "revisar") { local.revisar(origen(q)); return responder(200, "ok"); }
       try { local.accion(String(a), String(x), texto); return responder(200, "ok"); }
       catch (e) { return responder(409, e.message); }
     }

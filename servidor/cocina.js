@@ -25,6 +25,7 @@ document.addEventListener("click", async (e) => {
   const b = e.target.closest("[data-a]"); if (!b) return;
   const { a, x, i } = b.dataset;
   if (a === "rapida") { $(i).value = x; return $(i).focus(); }
+  if (a === "olvidar" && !confirm("¿Borrar todos los datos de este cliente? Contéstale antes: después ya no verás esta conversación.")) return;
   const texto = i ? $(i).value.trim() : undefined;
   if (a === "humano" && !texto) return $(i).focus();
   b.disabled = true; // un doble toque no manda dos veces

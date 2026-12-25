@@ -81,6 +81,19 @@ export class Restaurante {
     return { nombre: suyos.findLast((p) => p.nombre)?.nombre ?? null, entregados, faltas, bloqueado: faltas >= this.config.maxFaltas };
   }
   perdonar(tel) { this.estado.perdones[tel] = (this.estado.perdones[tel] ?? 0) + this.cliente(tel).faltas; }
+  // Borra lo que identifica a un cliente. De sus pedidos queda lo necesario para las cuentas. El aviso de privacidad promete esto mismo.
+  olvidar(tel) {
+    const e = this.estado;
+    if (this.activos(tel).length || e.reclamos.some((x) => x.tel === tel && x.estado === "abierto")) throw new Error("Tiene un pedido o un reporte sin terminar. Termínalo y después borra sus datos.");
+    e.pedidos = e.pedidos.filter((p) => p.tel !== tel || p.estado !== "borrador");
+    for (const x of [...e.pedidos, ...e.reclamos]) if (x.tel === tel) {
+      x.tel = null;
+      for (const k of ["nombre", "referencia", "detalle"]) if (k in x) x[k] = null;
+      for (const l of x.lineas) l.notas = "";
+    }
+    e.ids = Object.fromEntries(Object.entries(e.ids ?? {}).filter(([, t]) => t !== tel));
+    delete e.perdones[tel]; delete e.chats[tel];
+  }
   alertas(p) {
     const c = this.cliente(p.tel), a = [], lim = this.config.alertaPedido;
     if (!c.entregados.length) a.push("Cliente nuevo");
