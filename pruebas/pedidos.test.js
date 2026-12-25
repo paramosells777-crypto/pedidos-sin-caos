@@ -32,19 +32,29 @@ test("no confirma sin resumen, sin respuesta ni con resumen viejo", () => {
   r.agregar(T, [{ id: "papas", cantidad: 1 }]);
   assert.throws(() => r.confirmar(T, v), /cambió/);
   r.enviarResumen(T); r.recibir(T, "sí"); r.confirmar(T);
-  assert.equal(r.estado.pedidos[0].estado, "cocina"); assert.equal(r.estado.pedidos[0].folio, "P-101");
+  assert.equal(r.estado.pedidos[0].estado, "por_aceptar"); assert.equal(r.estado.pedidos[0].folio, "P-101");
 });
-test("efectivo insuficiente", () => { const r = nuevo(); lleno(r, { paga_con: 100 }); assert.throws(() => r.enviarResumen(T), /total es \$200/); });
+test("solo pago exacto o un billete razonable", () => {
+  const r = nuevo();
+  assert.deepEqual([85, 200, 30, 505, 1000, 1200, 2300].map((t) => r.pagosPosibles(t)),
+    [[85, 100, 200, 500], [200, 500], [30, 50, 100, 200, 500], [505, 1000], [1000], [1200, 1500], [2300, 2500]]);
+  for (const [x, ok] of [[10000, false], [100, false], [300, false], [1000, false], [200, true], [500, true]]) {
+    const r = nuevo(); lleno(r, { paga_con: x });
+    ok ? r.enviarResumen(T) : assert.throws(() => r.enviarResumen(T), /no se acepta/);
+  }
+  lleno(r); r.agregar(T, [{ id: "arrachera", cantidad: 2 }]); // el total sube a $640 y $500 ya no alcanza
+  assert.throws(() => r.enviarResumen(T), /exacto \$640 o con \$1,000/);
+});
 test("transferencia espera a que una persona vea el depósito", () => {
   const r = nuevo({ ...cfg, pagos: ["efectivo", "transferencia"] }); lleno(r, { pago: "transferencia" }); r.enviarResumen(T); r.confirmar(T, r.borrador(T).version);
   r.comprobante(T); assert.equal(r.estado.pedidos[0].estado, "por_verificar");
-  assert.throws(() => r.listo("P-101")); r.depositoRecibido("P-101"); r.listo("P-101");
+  assert.throws(() => r.aceptar("P-101")); r.depositoRecibido("P-101"); r.aceptar("P-101"); r.listo("P-101");
 });
 test("el viaje avisa solo a los de esa puerta, una vez", () => {
   const r = nuevo();
   for (const [t, e] of [["a", "Puerta 48"], ["b", "Puerta 48"], ["c", "Puerta T1"]]) {
     r.agregar(t, [{ id: "flan", cantidad: 1 }]); r.datos(t, { nombre: t, punto: e, pago: "efectivo", paga_con: 50 });
-    r.enviarResumen(t); r.confirmar(t, r.borrador(t).version); r.listo(r.activos(t)[0].folio);
+    r.enviarResumen(t); r.confirmar(t, r.borrador(t).version); r.aceptar(r.activos(t)[0].folio); r.listo(r.activos(t)[0].folio);
   }
   r.salir("Puerta 48"); r.yaCasi("Puerta 48"); r.yaCasi("Puerta 48");
   const avisos = (t) => r.chat(t).mensajes.filter((m) => /Ve saliendo/.test(m.texto)).length;
@@ -76,4 +86,61 @@ test("abre de lunes a sábado", () => {
 });
 test("huevo o pollo suma $20 a las enfrijoladas", () => {
   const r = nuevo(); assert.equal(r.agregar(T, [{ id: "enfrijoladas-pollo", cantidad: 1 }]).total, 95);
+});
+
+const pedir = (r, hasta) => {
+  lleno(r); r.enviarResumen(T); r.confirmar(T, r.borrador(T).version);
+  const f = r.estado.pedidos.at(-1).folio;
+  for (const paso of ["aceptar", "listo", "salir", "yaCasi", "entregado"]) {
+    if (paso === hasta) break;
+    r[paso](["salir", "yaCasi"].includes(paso) ? "Puerta 48" : f);
+  }
+  return f;
+};
+test("nadie se salta un paso", () => {
+  const orden = ["aceptar", "listo", "salir", "yaCasi", "entregado"];
+  for (let i = 0; i < orden.length; i++) {
+    const r = nuevo(), f = pedir(r, orden[i]), p = r.estado.pedidos[0], antes = p.estado;
+    for (const paso of orden.slice(i + 1)) {
+      const arg = ["salir", "yaCasi"].includes(paso) ? "Puerta 48" : f;
+      if (arg === f) assert.throws(() => r[paso](arg), undefined, `${paso} antes de ${orden[i]}`); else r[paso](arg);
+      assert.equal(p.estado, antes, `${paso} antes de ${orden[i]}`);
+    }
+  }
+});
+test("devolver al agente: retoma lo pendiente o avisa", () => {
+  const r = nuevo(); r.recibir(T, "quiero una persona"); r.pasarAHumano(T, "queja");
+  assert.equal(r.devolverAlAgente(T), false); assert.match(ultimo(r), /de nuevo con el asistente/);
+  r.pasarAHumano(T, "queja"); r.recibir(T, "¿siguen ahí?"); assert.equal(r.devolverAlAgente(T), true);
+  assert.match(historial(r, T).at(-1).content, /Una persona ya atendió/); assert.equal(r.chat(T).humano, null);
+});
+test("recuerda al cliente y su último pedido", () => {
+  const r = nuevo(); pedir(r); const h = historial(r, T).at(-1).content;
+  assert.match(h, /Cliente: Ana, 1 pedidos recibidos/); assert.match(h, /"id":"torta-cubana"/);
+  r.agregar(T, [{ id: "flan", cantidad: 1 }]); assert.equal(r.ver(T).nombre, "Ana");
+});
+test("bromas: alertas, bloqueo y perdón", () => {
+  const r = nuevo(); r.rechazar(pedir(r, "aceptar"), "broma");
+  const f = pedir(r, "entregado");
+  assert.deepEqual(r.alertas(r.estado.pedidos[1]), ["Cliente nuevo", "1 pedido fallido antes"]);
+  assert.throws(() => r.noRecogido(f), /Primero avísale/); r.noSale(f); r.noRecogido(f);
+  assert.ok(r.cliente(T).bloqueado); lleno(r); assert.throws(() => r.enviarResumen(T), /pasar_a_humano/);
+  r.perdonar(T); r.enviarResumen(T);
+});
+test("cancelar solo antes de que cocina acepte", () => {
+  const r = nuevo(); r.cancelar(T, pedir(r, "aceptar")); assert.equal(r.estado.pedidos[0].estado, "cancelado");
+  const f = pedir(r, "listo"); assert.throws(() => r.cancelar(T, f), /pasar_a_humano/);
+  assert.throws(() => r.cancelar("otro", f), /no es de este cliente/);
+});
+test("reposición y devolución", () => {
+  const caso = () => { const r = nuevo(); return [r, pedir(r)]; };
+  let [r, f] = caso(); const q = { folio: f, problema: "mal_estado", detalle: "llegó fría", lineas: [1] };
+  assert.throws(() => r.reportar("otro", q), /no es de este/); assert.throws(() => r.reportar(T, { ...q, lineas: [99] }));
+  r.reportar(T, q); assert.throws(() => r.reportar(T, q), /en revisión/);
+  r.resolver(f, "reposicion"); let n = r.estado.pedidos.at(-1);
+  assert.equal(n.estado, "cocina"); assert.equal(r.total(n), 0); assert.throws(() => r.resolver(f, "devolucion"));
+  [r, f] = caso(); r.reportar(T, q); r.resolver(f, "devolucion"); n = r.estado.pedidos.at(-1);
+  assert.equal(n.monto, 200); r.salir("Puerta 48"); r.yaCasi("Puerta 48"); r.entregado(n.folio); assert.match(ultimo(r), /devolución de \$200/);
+  assert.equal(r.cliente(T).entregados.length, 1);
+  [r, f] = caso(); r.estado.pedidos[0].entregadoEn -= 4 * 3600e3; assert.throws(() => r.reportar(T, q), /más de 3 horas/);
 });

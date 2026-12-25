@@ -2,7 +2,7 @@
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pedidos Pimienta y Sal</title>
-<meta name="claude:search" content="Demo de un agente de IA que toma pedidos de restaurante por chat, con vistas de cliente, cocina y repartidor. Se pide en lenguaje natural, cocina marca los pedidos listos y el reparto se agrupa por puerta del hospital. Simulador de WhatsApp, tablero de cocina y entregas en magenta, turquesa y amarillo.">
+<meta name="claude:search" content="Demo de un agente de IA que toma pedidos de restaurante por chat, con vistas de cliente, cocina y repartidor. Se pide en lenguaje natural, cocina marca los pedidos listos y el reparto se agrupa por puerta del hospital. El avance se guarda entre visitas. Simulador de WhatsApp, tablero de cocina y entregas en magenta, turquesa y amarillo.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff6dc,#1f1420);--card:light-dark(#fff,#2d1f2e);--ink:light-dark(#3a1f14,#fbeedd);--dim:light-dark(#755848,#cdb5ae);--line:light-dark(#ecd9ae,#4a3549);--rosa:#c9145a;--teal:light-dark(#007a75,#35c2ba);--tealbg:#007a75;--sol:#f9a825;--yo:light-dark(#d5f3ef,#0d4f4c)}
@@ -35,6 +35,10 @@ button:disabled{opacity:.5;cursor:default}
 .m.cliente{align-self:flex-end;background:var(--yo);border-color:transparent}
 .m small{display:block;color:var(--dim);font-size:13px}
 .bot{display:flex;flex-wrap:wrap;gap:8px}
+#est:empty{display:none}#est{padding:10px 14px;border-bottom:1px solid var(--line);font-size:14px}
+.pasos{display:flex;gap:4px;margin-top:6px}.pasos span{flex:1;border-top:5px solid var(--line);padding-top:4px;font-size:13px;color:var(--dim)}.pasos .si{border-color:var(--rosa)}.pasos .hoy{color:var(--ink);font-weight:800}
+.et{display:inline-block;background:var(--sol);color:#3a1f14;border-radius:6px;padding:1px 8px;font-size:14px;margin:4px 4px 0 0}
+.chips button{font-size:14px;font-weight:400}
 #sug{display:flex;gap:8px;overflow-x:auto;padding:8px 12px 0}#sug button{flex:none;font-size:14px;font-weight:400}
 form{display:flex;gap:8px;padding:10px 12px}form input{flex:1}
 .o{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
@@ -52,47 +56,29 @@ label.k{display:flex;align-items:center;gap:10px;min-height:44px}label.k input{w
 @media(max-width:999px){#s-cliente h2{display:none}nav{display:flex;gap:6px;padding:10px 16px 0}nav button{flex:1;padding:8px 6px}nav button[aria-pressed=true]{background:var(--tealbg);color:#fff;border-color:var(--tealbg)}main{grid-template-columns:minmax(0,1fr);max-width:720px}section{display:none}body[data-v=cliente] #s-cliente,body[data-v=cocina] #s-cocina,body[data-v=reparto] #s-reparto{display:flex}}
 </style></head>
 <body data-v="cliente">
-<header><div><h1>Pimienta y Sal</h1><p>Demo: pide como cliente y sigue el pedido en cocina y reparto. Los clientes y pedidos previos son de ejemplo.</p></div><div class="papel" style="max-width:none"></div></header>
+<header><div><h1>Pimienta y Sal</h1><p>Simulador: así funcionará en WhatsApp. Haz un pedido como cliente, acéptalo en cocina y entrégalo en reparto.</p></div><div class="papel" style="max-width:none"></div></header>
 <nav id="nav"></nav>
-<main>
-<section id="s-cliente"><div class="top"><h2>Cliente</h2><select id="quien" aria-label="Cliente"></select><select id="hora" aria-label="Hora de la prueba"><option value="abierto">Abierto (10:00)</option><option value="cerrado">Cerrado (18:00)</option><option value="real">Hora real</option></select><button id="otro">Nuevo cliente</button></div>
-<div class="roll" id="chat" aria-live="polite"></div><div id="err"></div><div id="sug"></div>
+<main inert>
+<section id="s-cliente"><div class="top"><h2>Cliente</h2><select id="quien" aria-label="Cliente"></select><select id="hora" aria-label="Hora de la prueba"><option value="abierto">Abierto (10:00)</option><option value="cerrado">Cerrado (18:00)</option><option value="real">Hora real</option></select><button id="otro">Nuevo cliente</button><button id="cero">Empezar de cero</button></div>
+<div id="est"></div><div class="roll" id="chat" aria-live="polite"></div><div id="mem" class="dim" style="padding:0 14px"></div><div id="err"></div><div id="sug"></div>
 <form id="f"><input id="txt" autocomplete="off" placeholder="Escribe tu pedido" aria-label="Mensaje"><button class="p">Enviar</button></form></section>
 <section id="s-cocina"><div class="top"><h2>Cocina</h2><span class="dim" id="ncocina"></span></div><div class="roll" id="cocina"></div><details><summary>Marcar productos agotados</summary><div id="agot"></div></details></section>
 <section id="s-reparto"><div class="top"><h2>Reparto</h2><span class="dim" id="nreparto"></span></div><div class="roll" id="reparto"></div></section>
 </main>
 <script type="module">
 import config from "./restaurantes/pimienta-y-sal.js";
-import { Restaurante, pesos } from "./nucleo/pedidos.js";
+import { Restaurante, pesos, PROBLEMAS } from "./nucleo/pedidos.js";
 import { instrucciones, historial, herramientas } from "./nucleo/agente.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const SUG = ["Hola, ¿qué tienes para almorzar?", "Quiero unos chilaquiles con pollo y un café de olla", "Me das 2 tortas cubanas, una sin cebolla, y un agua de jamaica. Soy Ana, en la 48, pago con 500", "Quiero hablar con una persona"];
 const reloj = () => ({ abierto: new Date("2026-01-05T10:00:00-06:00"), cerrado: new Date("2026-01-05T18:00:00-06:00") })[$("hora").value] ?? new Date();
-let r, yo, vista = "cliente", sample, error = {};
+let r, yo, vista = "cliente", sample, error = {}, guardar = () => {};
 const ocupado = new Set();
 
-function ejemplos() {
-  const r = new Restaurante(config, undefined, () => new Date("2026-01-05T10:00:00-06:00"));
-  const ej = [
-    ["Dra. Ruiz", 0, "efectivo", [["chil-arrachera", 1, ["salsa roja"]], ["cafe", 1, ["de olla"]]], 1],
-    ["Memo", 0, "efectivo", [["torta-milanesa", 2, ["pollo"], "una sin chile"]], 1],
-    ["Lupita", 1, "efectivo", [["hamb-clasica", 1], ["refresco", 1, [], "de cola"]], 1],
-    ["Jorge", 2, "efectivo", [["sopa-tortilla", 1], ["pechuga", 1]], 0],
-    ["Enf. Sofía", 1, "efectivo", [["cesar", 3], ["agua", 3, ["limón"]]], 0]];
-  for (const [nombre, e, pago, items, listo] of ej) {
-    r.agregar(nombre, items.map(([id, cantidad, opciones, notas]) => ({ id, cantidad, opciones, notas })));
-    r.datos(nombre, { nombre, punto: config.puntos[e], pago, paga_con: pago === "efectivo" ? 500 : undefined });
-    r.enviarResumen(nombre); r.confirmar(nombre, r.borrador(nombre).version);
-    if (listo) r.listo(r.activos(nombre)[0].folio);
-    if (pago !== "efectivo") r.comprobante(nombre);
-  }
-  r.ahora = reloj;
-  return r;
-}
 function nuevoCliente() {
-  yo = "Cliente nuevo " + (Object.keys(r.estado.chats).filter((k) => k.startsWith("Cliente")).length + 1);
+  yo = "Teléfono " + (Object.keys(r.estado.chats).length + 1);
   r.enviar(yo, `¡Hola! Soy el asistente de ${config.nombre}. ¿Qué te preparo?`);
 }
 
@@ -100,18 +86,19 @@ function nuevoCliente() {
 async function atender(tel) {
   if (ocupado.has(tel) || r.chat(tel).humano) return;
   ocupado.add(tel); delete error[tel]; pintar();
+  let turno = {};
   try {
     let visto;
     do { // si el cliente escribió más mientras pensaba, contesta otra vez
       visto = r.chat(tel).turno;
       if (!sample) throw { code: "sin_claude" };
-      const turno = {};
+      turno = {};
       const tools = herramientas(r, tel, turno).map((h) => ({ ...h, execute: (i) => { try { return h.execute(i ?? {}); } finally { pintar(); } } }));
       const { text } = await sample([{ role: "user", content: instrucciones(r) }, ...historial(r, tel)], { model: "claude-haiku-5-5", modelTier: "default", effort: "low", tools });
       if (!turno.silencio) r.enviar(tel, text.trim());
     } while (r.chat(tel).turno > visto && !r.chat(tel).humano);
   } catch (e) {
-    error[tel] = { sin_claude: "Claude no está disponible en esta vista. Abre la demo en claude.ai con tu sesión iniciada.", not_granted: "Para probar el agente, permite que la demo use Claude y recarga la página.", rate_limited: "Llegaste al límite de uso por ahora. Intenta más tarde." }[e.code] ?? "El agente no pudo contestar.";
+    if (!turno.silencio) error[tel] = { sin_claude: "Claude no está disponible en esta vista. Abre la demo en claude.ai con tu sesión iniciada.", not_granted: "Para probar el agente, permite que la demo use Claude y recarga la página.", rate_limited: "Llegaste al límite de uso por ahora. Intenta más tarde." }[e.code] ?? "El agente no pudo contestar.";
     console.error(e);
   } finally { ocupado.delete(tel); pintar(); }
 }
@@ -124,7 +111,10 @@ const boton = (a, t, x = "", c = "") => `<button data-a="${a}" data-x="${esc(x)}
 const vacio = (t) => `<p class="dim">${t}</p>`;
 function pintarChat() {
   const c = r.chat(yo), b = r.borrador(yo);
-  $("quien").innerHTML = Object.keys(r.estado.chats).map((t) => `<option ${t === yo ? "selected" : ""}>${esc(t)}</option>`).join("");
+  $("quien").innerHTML = Object.keys(r.estado.chats).map((t) => { const n = r.cliente(t).nombre; return `<option value="${esc(t)}" ${t === yo ? "selected" : ""}>${esc(t)}${n ? " · " + esc(n) : ""}</option>`; }).join("");
+  const PASOS = [["por_aceptar", "Enviado"], ["cocina", "En cocina"], ["listo", "Listo"], ["en_camino", "En camino"]];
+  $("est").innerHTML = (c.humano ? "<b>Atiende una persona.</b> El agente está en pausa hasta que lo devuelvas desde Cocina." : "") +
+    r.activos(yo).map((p) => { const k = PASOS.findIndex(([e]) => e === p.estado); return `<div><b>${esc(p.folio)}</b>${p.tipo ? " · " + TIPO[p.tipo] : ""}<div class="pasos">${PASOS.map(([, t], i) => `<span class="${i <= k ? "si" : ""} ${i === k ? "hoy" : ""}">${t}</span>`).join("")}</div></div>`; }).join("");
   $("chat").innerHTML = c.mensajes.map((m) => {
     const vivos = (m.botones ?? []).filter(([id]) => id === "comprobante" ? r.activos(yo).some((p) => p.estado === "por_verificar" && !p.comprobante) : b && b.resumen?.version === b.version && m.version === b.version);
     return `<div class="m ${m.de}">${m.de === "persona" ? "<small>Persona del restaurante</small>" : ""}${esc(m.texto)}${vivos.length ? `<div class="bot">${vivos.map(([id, t], i) => boton(id, t, m.version ?? "", i ? "" : "t")).join("")}</div>` : ""}</div>`;
@@ -134,26 +124,33 @@ function pintarChat() {
   $("sug").hidden = c.turno > 0; $("sug").style.display = c.turno ? "none" : "";
   $("sug").innerHTML = SUG.map((s) => boton("sug", s, s)).join("");
 }
-const ficha = (p, botones, extra = "") => `<div class="o"><div class="fila"><b>${esc(p.folio)} · ${esc(p.nombre)}</b><span>${esc(r.lugar(p))}</span></div><p>${esc(r.detalle(p))}</p>${extra}<div class="bot">${botones}</div></div>`;
+const TIPO = { reposicion: "Reposición", devolucion: "Devolución" };
+const et = (t) => `<span class="et">${esc(t)}</span>`;
+const RAPIDAS = ["Hola, soy del restaurante. ¿Me cuentas qué pasó?", "¿Me mandas una foto de lo que recibiste?", "Dame unos minutos, lo reviso con cocina."];
+const ficha = (p, botones, extra = "") => `<div class="o"><div class="fila"><b>${esc(p.folio)} · ${esc(p.nombre)}${p.tipo ? " · " + TIPO[p.tipo] : ""}</b><span>${esc(r.lugar(p))}</span></div><p>${esc(r.detalle(p))}</p>${extra}<div class="bot">${botones}</div></div>`;
 function pintarCocina() {
   const P = (e) => r.estado.pedidos.filter((p) => p.estado === e);
-  const h = Object.entries(r.estado.chats).filter(([, c]) => c.humano), v = P("por_verificar"), k = P("cocina");
-  $("ncocina").textContent = `${k.length} por preparar`;
+  const h = Object.entries(r.estado.chats).filter(([, c]) => c.humano), v = P("por_verificar"), k = P("cocina"), nuevos = P("por_aceptar"), q = r.estado.reclamos.filter((x) => x.estado === "abierto");
+  $("ncocina").textContent = `${nuevos.length} por aceptar, ${k.length} preparando`;
   $("cocina").innerHTML =
-    (h.length ? "<h3>Necesitan a una persona</h3>" + h.map(([t, c], i) => `<div class="o av"><b>${esc(t)}</b><p>${esc(c.humano)}</p><p class="dim">Último mensaje: ${esc(c.mensajes.findLast((m) => m.de === "cliente")?.texto)}</p><input id="h${i}" style="width:100%" aria-label="Respuesta para ${esc(t)}" placeholder="Responder"><div class="bot"><button class="p" data-a="humano" data-i="h${i}" data-x="${esc(t)}">Responder</button>${boton("devolver", "Devolver al agente", t)}</div></div>`).join("") : "") +
+    (h.length ? "<h3>Necesitan a una persona</h3>" + h.map(([t, c], i) => `<div class="o av"><b>${esc(t)}</b><p>${esc(c.humano)}</p><p class="dim">Último mensaje: ${esc(c.mensajes.findLast((m) => m.de === "cliente")?.texto)}</p><input id="h${i}" style="width:100%" aria-label="Respuesta para ${esc(t)}" placeholder="Responder"><div class="bot chips">${RAPIDAS.map((x) => `<button data-a="rapida" data-i="h${i}" data-x="${x}">${x}</button>`).join("")}</div><div class="bot"><button class="p" data-a="humano" data-i="h${i}" data-x="${esc(t)}">Responder</button>${boton("devolver", "Devolver al agente", t)}${r.cliente(t).bloqueado ? boton("perdonar", "Permitirle pedir", t) : ""}</div></div>`).join("") : "") +
     (v.length ? "<h3>Revisar transferencia</h3>" + v.map((p) => ficha(p, boton("deposito", "Ya vi el depósito", p.folio, "t"), `<p class="dim">${pesos(r.total(p))} · ${p.comprobante ? "Mandó comprobante" : "Aún sin comprobante"}</p>`)).join("") : "") +
-    "<h3>Por preparar</h3>" + (k.map((p) => ficha(p, boton("listo", "Listo", p.folio, "p"))).join("") || vacio("No hay pedidos pendientes."));
+    (q.length ? "<h3>Problemas con entregas</h3>" + q.map((x) => `<div class="o av"><b>${esc(x.folio)} · ${esc(r.cliente(x.tel).nombre)}</b><p>${esc(PROBLEMAS[x.problema])}: ${esc(x.detalle)}</p><p class="dim">${x.lineas.map((l) => `${l.cantidad} × ${esc(l.nombre)}`).join(", ")} · ${pesos(x.importe)}. ${x.prefiere ? `Prefiere ${TIPO[x.prefiere].toLowerCase()}.` : ""}</p><div class="bot">${boton("reponer", "Reponer sin costo", x.folio, "p")}${boton("reembolsar", `Devolver ${pesos(x.importe)}`, x.folio, "t")}${boton("noprocede", "No procede", x.folio)}</div></div>`).join("") : "") +
+    "<h3>Por aceptar</h3>" + (nuevos.map((p) => { const v = r.respuestaVerificacion(p); return ficha(p,
+      boton("aceptar", "Aceptar", p.folio, "p") + (v === null ? boton("sigue", "Preguntar si sigue en pie", p.folio) : "") + boton("sinproducto", "Falta producto", p.folio) + boton("saturado", "Cocina llena", p.folio) + boton("broma", "Es broma", p.folio),
+      `<div>${r.alertas(p).map(et).join("")}</div><p class="dim">Total ${pesos(r.total(p))}, paga con ${pesos(p.pagaCon ?? r.total(p))}</p>` + (v === null ? "" : `<p>${v ? `Respondió: “${esc(v)}”` : "Esperando su respuesta…"}</p>`)); }).join("") || vacio("No hay pedidos nuevos.")) +
+    "<h3>Preparando</h3>" + (k.map((p) => ficha(p, boton("listo", "Listo", p.folio, "p") + boton("cancelar", "Cancelar", p.folio))).join("") || vacio("Nada en preparación."));
 }
 function pintarReparto() {
   const listos = r.porPunto("listo"), camino = r.porPunto("en_camino"), n = (g) => g.reduce((s, x) => s + x.pedidos.length, 0);
-  const cobro = (p) => p.pago === "efectivo" ? `Cobrar ${pesos(r.total(p))} · cambio ${pesos(p.pagaCon - r.total(p))}` : "Ya pagado";
+  const cobro = (p) => p.tipo === "devolucion" ? `Entregar ${pesos(p.monto)} al cliente` : p.tipo ? "Reposición, no se cobra" : p.pago === "efectivo" ? `Cobrar ${pesos(r.total(p))} · cambio ${pesos(p.pagaCon - r.total(p))}` : "Ya pagado";
   const suma = (ps, f) => ps.filter((p) => p.pago === "efectivo").reduce((s, p) => s + f(p), 0);
-  const lista = (ps, bs) => ps.map((p) => `<div style="margin-bottom:12px"><b>${esc(p.folio)} · ${esc(p.nombre)}</b>${p.referencia ? " · " + esc(p.referencia) : ""}<br>${esc(cobro(p))}${bs ? `<div class="bot">${boton("entregado", "Entregado", p.folio, "t")}${boton("nosale", "No sale", p.folio)}</div>` : ""}</div>`).join("");
+  const lista = (ps, bs) => ps.map((p) => `<div style="margin-bottom:12px"><b>${esc(p.folio)} · ${esc(p.nombre)}</b>${p.referencia ? " · " + esc(p.referencia) : ""}<br>${esc(cobro(p))}${bs && p.avisado ? `<div class="bot">${boton("entregado", "Entregado", p.folio, "t")}${p.buscado ? boton("norecogido", "No se presentó", p.folio) : boton("nosale", "No sale, avisarle", p.folio)}</div>` : ""}</div>`).join("");
   $("nreparto").textContent = `${n(listos)} listos, ${n(camino)} en camino`;
   $("reparto").innerHTML =
     (n(camino) ? "<h3>En camino</h3>" + camino.filter((g) => g.pedidos.length).map((g) => `<div class="g"><div>${esc(g.punto)} · ${g.pedidos.length}</div><div>${g.pedidos.some((p) => !p.avisado) ? boton("yacasi", "Ya casi llego: avisar a todos", g.punto, "p") + "<br><br>" : ""}${lista(g.pedidos, true)}</div></div>`).join("") : "") +
-    "<h3>Listos para salir</h3>" + (listos.filter((g) => g.pedidos.length).map((g) => `<div class="g"><div>${esc(g.punto)} · ${g.pedidos.length}</div><div>${lista(g.pedidos)}<p class="dim">Efectivo por cobrar: ${pesos(suma(g.pedidos, (p) => r.total(p)))}. Lleva ${pesos(suma(g.pedidos, (p) => p.pagaCon - r.total(p)))} de cambio.</p>${boton("salir", "Salir a " + g.punto, g.punto, "p")}</div></div>`).join("") || vacio("Cuando cocina marque un pedido como listo, aparece aquí en su puerta."));
-  $("nav").innerHTML = [["cliente", "Cliente"], ["cocina", `Cocina ${r.estado.pedidos.filter((p) => ["cocina", "por_verificar"].includes(p.estado)).length + Object.values(r.estado.chats).filter((c) => c.humano).length}`], ["reparto", `Reparto ${n(listos) + n(camino)}`]].map(([v, t]) => `<button data-a="vista" data-x="${v}" aria-pressed="${v === vista}">${t}</button>`).join("");
+    "<h3>Listos para salir</h3>" + (listos.filter((g) => g.pedidos.length).map((g) => `<div class="g"><div>${esc(g.punto)} · ${g.pedidos.length}</div><div>${lista(g.pedidos)}<p class="dim">Efectivo por cobrar: ${pesos(suma(g.pedidos, (p) => r.total(p)))}. Lleva ${pesos(suma(g.pedidos, (p) => p.pagaCon - r.total(p)) + g.pedidos.reduce((s, p) => s + (p.monto ?? 0), 0))} para cambio y devoluciones.</p>${boton("salir", "Salir a " + g.punto, g.punto, "p")}</div></div>`).join("") || vacio("Aquí solo aparecen los pedidos que cocina ya marcó como listos."));
+  $("nav").innerHTML = [["cliente", "Cliente"], ["cocina", `Cocina ${r.estado.pedidos.filter((p) => ["por_aceptar", "cocina", "por_verificar"].includes(p.estado)).length + Object.values(r.estado.chats).filter((c) => c.humano).length + r.estado.reclamos.filter((x) => x.estado === "abierto").length}`], ["reparto", `Reparto ${n(listos) + n(camino)}`]].map(([v, t]) => `<button data-a="vista" data-x="${v}" aria-pressed="${v === vista}">${t}</button>`).join("");
 }
 function pintar() {
   const foco = document.activeElement, previos = [...$("cocina").querySelectorAll("input")].map((e) => [e.id, e.value]);
@@ -161,6 +158,7 @@ function pintar() {
   pintarChat(); pintarCocina(); pintarReparto();
   for (const [id, v] of previos) if ($(id)) $(id).value = v;
   if (foco?.id && foco !== document.activeElement) $(foco.id)?.focus();
+  guardar();
 }
 const pintarAgotados = () => $("agot").innerHTML = [...r.productos.values()].map((p) => `<label class="k"><input type="checkbox" value="${p.id}" ${r.agotado(p.id) ? "checked" : ""}>${esc(p.nombre)}</label>`).join("");
 
@@ -172,7 +170,13 @@ const acciones = {
   comprobante: () => { r.recibir(yo, "[Foto del comprobante]"); r.comprobante(yo); },
   reintentar: () => atender(yo),
   humano: (x, b) => { const i = $(b.dataset.i), t = i.value.trim(); if (t) { r.responderHumano(x, t); i.value = ""; } },
-  devolver: (x) => r.devolverAlAgente(x),
+  rapida: (x, b) => { $(b.dataset.i).value = x; $(b.dataset.i).focus(); },
+  devolver: (x) => { if (r.devolverAlAgente(x)) atender(x); },
+  perdonar: (x) => r.perdonar(x),
+  aceptar: (x) => r.aceptar(x), sigue: (x) => r.preguntarSiSigue(x), cancelar: (x) => r.cancelarEnCocina(x),
+  sinproducto: (x) => r.rechazar(x, "producto"), saturado: (x) => r.rechazar(x, "saturado"), broma: (x) => r.rechazar(x, "broma"),
+  reponer: (x) => r.resolver(x, "reposicion"), reembolsar: (x) => r.resolver(x, "devolucion"), noprocede: (x) => r.resolver(x, "rechazado"),
+  norecogido: (x) => r.noRecogido(x),
   deposito: (x) => r.depositoRecibido(x), listo: (x) => r.listo(x), salir: (x) => r.salir(x),
   yacasi: (x) => r.yaCasi(x), nosale: (x) => r.noSale(x), entregado: (x) => r.entregado(x),
 };
@@ -184,15 +188,49 @@ document.addEventListener("click", (e) => {
 $("f").onsubmit = (e) => { e.preventDefault(); const t = $("txt").value.trim(); if (t) { $("txt").value = ""; decir(t); } };
 $("quien").onchange = (e) => { yo = e.target.value; pintar(); };
 $("otro").onclick = () => { nuevoCliente(); pintar(); $("txt").focus(); };
-$("agot").onchange = (e) => { const a = r.estado.agotados, id = e.target.value; e.target.checked ? a.push(id) : a.splice(a.indexOf(id), 1); };
+$("agot").onchange = (e) => { const a = r.estado.agotados, id = e.target.value; e.target.checked ? a.push(id) : a.splice(a.indexOf(id), 1); guardar(); };
 
-const hot = window.claude?.hot;
+let borrar = 0;
+$("cero").onclick = (e) => {
+  if (Date.now() - borrar > 4000) { borrar = Date.now(); e.target.textContent = "¿Borrar todo?"; setTimeout(() => { e.target.textContent = "Empezar de cero"; }, 4000); return; }
+  borrar = 0; e.target.textContent = "Empezar de cero"; error = {}; iniciar();
+};
 function iniciar(d) {
-  if (d?.estado) { $("hora").value = d.hora ?? "abierto"; r = new Restaurante(config, d.estado, reloj); yo = d.yo; vista = d.vista; } else { r = ejemplos(); nuevoCliente(); }
+  r = new Restaurante(config, d?.estado, reloj);
+  if (d?.yo) { yo = d.yo; $("hora").value = d.hora; } else nuevoCliente();
   pintarAgotados(); pintar();
 }
-hot?.snapshot?.(() => ({ hora: $("hora").value, estado: r.estado, yo, vista }));
-hot?.ready ? hot.ready(iniciar) : iniciar(hot?.data);
-const listoClaude = window.claude?.use("sample");
-sample = await listoClaude;
+
+// ---------- Memoria: un documento privado de quien abre la página ----------
+async function memoria() {
+  const [db, user] = await Promise.all([window.claude?.use("db"), window.claude?.use("user")]);
+  if (!db || !user) throw new Error("sin memoria");
+  const doc = db.doc(`data/users/${await user.id()}/simulador`);
+  const snap = await doc.get();
+  if (snap.metadata?.fromCache && !snap.exists) throw new Error("sin conexión");
+  let ultimo = snap.exists ? snap.data().json : null, espera, enCurso = false;
+  const escribir = async () => {
+    if (enCurso) return;
+    const json = instantanea();
+    if (json === ultimo) return;
+    enCurso = true;
+    try { await doc.set({ json }); ultimo = json; $("mem").textContent = ""; }
+    catch (e) { console.error(e); $("mem").textContent = "No se pudo guardar el último cambio."; enCurso = false; return; }
+    enCurso = false;
+    if (instantanea() !== json) guardar();
+  };
+  return { datos: ultimo && JSON.parse(ultimo), guardar: () => { clearTimeout(espera); espera = setTimeout(escribir, 500); } };
+}
+function instantanea() {
+  const e = r.estado, chats = Object.fromEntries(Object.entries(e.chats).slice(-30).map(([t, c]) => [t, { ...c, mensajes: c.mensajes.slice(-60) }]));
+  return JSON.stringify({ estado: { ...e, chats, pedidos: e.pedidos.slice(-200), reclamos: e.reclamos.slice(-100) }, yo, hora: $("hora").value });
+}
+$("hora").onchange = () => pintar();
+const limite = new Promise((_, no) => setTimeout(() => no(new Error("tardó demasiado")), 10000));
+try {
+  const m = await Promise.race([memoria(), limite]);
+  iniciar(m.datos); guardar = m.guardar;
+} catch (e) { console.warn(e); iniciar(); $("mem").textContent = "En esta vista no se guarda el avance."; }
+document.querySelector("main").inert = false;
+sample = await window.claude?.use("sample");
 </script></body></html>

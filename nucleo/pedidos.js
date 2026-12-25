@@ -2,7 +2,16 @@
 // `estado` es JSON puro, para poder guardarlo en cualquier base de datos.
 const norm = (s) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 export const pesos = (n) => "$" + Number(n).toLocaleString("es-MX");
-const ACTIVOS = ["por_verificar", "cocina", "listo", "en_camino"];
+// Camino de un pedido. Ningún paso se puede saltar:
+// borrador → (por_verificar, si es transferencia) → por_aceptar → cocina → listo → en_camino → entregado
+// Salidas: rechazado, cancelado, no_recogido.
+const ACTIVOS = ["por_verificar", "por_aceptar", "cocina", "listo", "en_camino"];
+const RECHAZOS = {
+  producto: "ya no tenemos uno de los productos. Si quieres, dime qué te gustaría en su lugar.",
+  saturado: "cocina está llena en este momento. Intenta de nuevo más tarde, por favor.",
+  broma: "no pudimos validarlo. Si tu pedido es en serio, escríbeme y te paso con una persona.",
+};
+export const PROBLEMAS = { falto_producto: "Faltó un producto", producto_equivocado: "Producto equivocado", mal_estado: "Llegó en mal estado", no_llego: "Dice que no lo recibió", otro: "Otro problema" };
 
 export class Restaurante {
   constructor(config, estado, ahora = () => new Date()) {
@@ -13,6 +22,8 @@ export class Restaurante {
       for (const [id, nombre, precio, descripcion = "", opciones = []] of lista)
         this.productos.set(id, { id, nombre, precio, descripcion, opciones, categoria });
     this.estado = estado ?? { folio: 100, linea: 0, pedidos: [], chats: {}, agotados: [] };
+    this.estado.reclamos ??= [];
+    this.estado.perdones ??= {};
   }
 
   hora() {
@@ -45,7 +56,33 @@ export class Restaurante {
   responderHumano(tel, texto) {
     this.chat(tel).mensajes.push({ de: "persona", texto, hora: Date.now() });
   }
-  devolverAlAgente(tel) { this.chat(tel).humano = null; }
+  // Regresa true si el cliente se quedó esperando respuesta y el agente debe contestarle.
+  devolverAlAgente(tel) {
+    const c = this.chat(tel);
+    if (!c.humano) return false;
+    c.atendido = c.humano;
+    c.humano = null;
+    if (c.mensajes.at(-1)?.de === "cliente") return true;
+    this.enviar(tel, "Ya estás de nuevo con el asistente. ¿Te ayudo con algo más?");
+    return false;
+  }
+
+  // ---------- Clientes (se reconocen por su teléfono) ----------
+  cliente(tel) {
+    const suyos = this.estado.pedidos.filter((p) => p.tel === tel && !p.tipo);
+    const entregados = suyos.filter((p) => p.estado === "entregado");
+    const total = suyos.filter((p) => p.estado === "no_recogido" || p.motivo === "broma").length;
+    const faltas = Math.max(0, total - (this.estado.perdones[tel] ?? 0));
+    return { nombre: suyos.findLast((p) => p.nombre)?.nombre ?? null, entregados, faltas, bloqueado: faltas >= this.config.maxFaltas };
+  }
+  perdonar(tel) { this.estado.perdones[tel] = (this.estado.perdones[tel] ?? 0) + this.cliente(tel).faltas; }
+  alertas(p) {
+    const c = this.cliente(p.tel), a = [], lim = this.config.alertaPedido;
+    if (!c.entregados.length) a.push("Cliente nuevo");
+    if (c.faltas) a.push(c.faltas === 1 ? "1 pedido fallido antes" : `${c.faltas} pedidos fallidos antes`);
+    if (this.total(p) >= lim.total || p.lineas.reduce((s, l) => s + l.cantidad, 0) >= lim.piezas) a.push("Pedido grande");
+    return a;
+  }
 
   // ---------- Carrito ----------
   borrador(tel) {
@@ -61,7 +98,15 @@ export class Restaurante {
     }
     return p;
   }
+  // Pago exacto o un solo billete. Arriba de $1,000: billetes de $1,000 más uno para completar.
+  pagosPosibles(total) {
+    const mayor = Math.max(...this.config.billetes), base = total - (total % mayor);
+    if (total === base) return [total];
+    const conBillete = this.config.billetes.map((b) => base + b).filter((x) => x > total && x - total <= this.config.cambioMaximo);
+    return [total, ...conBillete];
+  }
   total(p) {
+    if (p.tipo) return 0; // reposiciones y devoluciones no se cobran
     return p.lineas.reduce((s, l) => s + l.precio * l.cantidad, 0) + (this.config.envio || 0);
   }
   agotado(id) { return this.estado.agotados.includes(id); }
@@ -145,7 +190,12 @@ export class Restaurante {
     if (!p?.nombre) f.push("nombre");
     if (!p?.punto) f.push("en qué puerta se entrega");
     if (p && !p.pago) f.push("forma de pago");
-    if (p?.pago === "efectivo" && !p.pagaCon) f.push("con cuánto paga (para llevar cambio)");
+    if (p?.pago === "efectivo" && p.lineas.length) {
+      const [exacto, ...billetes] = this.pagosPosibles(this.total(p));
+      const formas = `exacto ${pesos(exacto)}${billetes.length ? " o con " + billetes.map(pesos).join(", ") : ""}`;
+      if (!p.pagaCon) f.push(`con qué billete paga (puede ser ${formas})`);
+      else if (p.pagaCon !== exacto && !billetes.includes(p.pagaCon)) f.push(`otra forma de pago: ${pesos(p.pagaCon)} no se acepta para un total de ${pesos(exacto)}; puede ser ${formas}`);
+    } else if (p?.pago === "efectivo" && !p.pagaCon) f.push("con qué billete paga");
     return f;
   }
   ver(tel) {
@@ -158,16 +208,17 @@ export class Restaurante {
     };
   }
   detalle(p) {
-    return p.lineas.map((l) => `${l.cantidad} × ${l.nombre}${l.opciones.length ? ` (${l.opciones.join(", ")})` : ""}: ${pesos(l.precio * l.cantidad)}${l.notas ? `\n   ↳ ${l.notas}` : ""}`).join("\n");
+    if (p.tipo === "devolucion") return `Entregar ${pesos(p.monto)} de devolución`;
+    return p.lineas.map((l) => `${l.cantidad} × ${l.nombre}${l.opciones.length ? ` (${l.opciones.join(", ")})` : ""}${p.tipo ? "" : `: ${pesos(l.precio * l.cantidad)}`}${l.notas ? `\n   ↳ ${l.notas}` : ""}`).join("\n");
   }
   lugar(p) { return p.punto + (p.referencia ? `, ${p.referencia}` : ""); }
   #revisar(p) {
+    if (p && this.cliente(p.tel).bloqueado) throw new Error("Este número tiene pedidos fallidos anteriores: una persona debe autorizarlo. Usa pasar_a_humano.");
     if (!this.abierto()) throw new Error(`El restaurante está cerrado. Atiende ${this.horarioTexto()}. No se pueden levantar pedidos ahora.`);
     const falta = this.faltantes(p);
     if (falta.length) throw new Error("Todavía falta: " + falta.join(", "));
     const sin = p.lineas.find((l) => this.agotado(l.producto));
     if (sin) throw new Error(`"${sin.nombre}" se acaba de agotar. Hay que cambiarlo o quitarlo.`);
-    if (p.pago === "efectivo" && p.pagaCon < this.total(p)) throw new Error(`Paga con ${pesos(p.pagaCon)} pero el total es ${pesos(this.total(p))}. Pregunta de nuevo con cuánto paga.`);
   }
   enviarResumen(tel, nota) {
     const p = this.borrador(tel);
@@ -192,10 +243,10 @@ export class Restaurante {
     p.confirmado = Date.now();
     if (p.pago === "transferencia") {
       p.estado = "por_verificar";
-      this.enviar(tel, `Pedido ${p.folio} registrado. Transfiere ${pesos(this.total(p))} y manda aquí tu comprobante.\n\n${this.config.datosTransferencia ?? "(Demo: aquí van los datos bancarios del restaurante)"}\n\nEn cuanto el restaurante vea el depósito, empieza a prepararlo.`, { botones: [["comprobante", "Simular envío de comprobante"]] });
+      this.enviar(tel, `Pedido ${p.folio} registrado. Transfiere ${pesos(this.total(p))} y manda aquí tu comprobante.\n\n${this.config.datosTransferencia ?? "(Demo: aquí van los datos bancarios del restaurante)"}\n\nEn cuanto el restaurante vea el depósito, pasa a cocina.`, { botones: [["comprobante", "Simular envío de comprobante"]] });
     } else {
-      p.estado = "cocina";
-      this.enviar(tel, `¡Listo, ${p.nombre}! Tu pedido ${p.folio} ya está en cocina. Te aviso cuando tengas que salir a recogerlo en ${this.lugar(p)}.`);
+      p.estado = "por_aceptar";
+      this.enviar(tel, `Recibí tu pedido ${p.folio}, ${p.nombre}. Te aviso en cuanto cocina lo acepte.`);
     }
     return "Pedido confirmado: " + p.folio;
   }
@@ -214,8 +265,43 @@ export class Restaurante {
   }
   depositoRecibido(folio) {
     const p = this.#pedido(folio, "por_verificar");
+    p.estado = "por_aceptar";
+    this.enviar(p.tel, `Depósito recibido. Te aviso en cuanto cocina acepte tu pedido ${p.folio}.`);
+  }
+  preguntarSiSigue(folio) {
+    const p = this.#pedido(folio, "por_aceptar");
+    p.verificado = this.chat(p.tel).turno;
+    this.enviar(p.tel, `Antes de preparar tu pedido ${p.folio} por ${pesos(this.total(p))}, el restaurante quiere confirmar que sigue en pie. ¿Lo vas a recibir en ${this.lugar(p)}?`);
+  }
+  respuestaVerificacion(p) {
+    if (p.verificado === undefined) return null;
+    const c = this.chat(p.tel);
+    return c.turno > p.verificado ? c.mensajes.findLast((m) => m.de === "cliente").texto : "";
+  }
+  aceptar(folio) {
+    const p = this.#pedido(folio, "por_aceptar");
     p.estado = "cocina";
-    this.enviar(p.tel, `Depósito recibido. Tu pedido ${p.folio} ya está en cocina.`);
+    this.enviar(p.tel, `Cocina aceptó tu pedido ${p.folio} y ya lo está preparando. Te aviso cuándo salir (${this.lugar(p)}).`);
+  }
+  rechazar(folio, motivo) {
+    const p = this.#pedido(folio, "por_aceptar");
+    if (!RECHAZOS[motivo]) throw new Error("Falta el motivo.");
+    p.estado = "rechazado"; p.motivo = motivo;
+    this.enviar(p.tel, `No pudimos tomar tu pedido ${p.folio}: ${RECHAZOS[motivo]}`);
+  }
+  // El cliente solo puede cancelar antes de que cocina acepte.
+  cancelar(tel, folio) {
+    const p = this.estado.pedidos.find((x) => x.tel === tel && x.folio === folio);
+    if (!p) throw new Error("Ese folio no es de este cliente.");
+    if (!["por_aceptar", "por_verificar"].includes(p.estado)) throw new Error("Cocina ya lo aceptó: lo tiene que ver una persona. Usa pasar_a_humano.");
+    p.estado = "cancelado";
+    this.enviar(tel, `Tu pedido ${folio} quedó cancelado. No hay nada que pagar.`);
+    return "Cancelado.";
+  }
+  cancelarEnCocina(folio) {
+    const p = this.#pedido(folio, "cocina");
+    p.estado = "cancelado";
+    this.enviar(p.tel, `El restaurante canceló tu pedido ${folio}. No hay nada que pagar.`);
   }
   listo(folio) { this.#pedido(folio, "cocina").estado = "listo"; }
   porPunto(estado) {
@@ -230,17 +316,68 @@ export class Restaurante {
   yaCasi(punto) {
     for (const p of this.estado.pedidos.filter((x) => x.punto === punto && x.estado === "en_camino" && !x.avisado)) {
       p.avisado = true;
-      this.enviar(p.tel, `¡Ve saliendo! El repartidor está por llegar a ${this.lugar(p)}.${p.pago === "efectivo" ? ` Son ${pesos(this.total(p))}.` : " Ya está pagado."}`);
+      this.enviar(p.tel, `¡Ve saliendo! El repartidor está por llegar a ${this.lugar(p)}.${p.tipo === "devolucion" ? ` Te lleva ${pesos(p.monto)}.` : p.tipo ? " Es tu reposición, sin costo." : p.pago === "efectivo" ? ` Son ${pesos(this.total(p))}.` : " Ya está pagado."}`);
     }
   }
-  noSale(folio) {
+  #enPuerta(folio) {
     const p = this.#pedido(folio, "en_camino");
+    if (!p.avisado) throw new Error("Primero avisa que ya casi llegas.");
+    return p;
+  }
+  noSale(folio) {
+    const p = this.#enPuerta(folio);
+    p.buscado = true;
     this.enviar(p.tel, `El repartidor ya está en ${this.lugar(p)} con tu pedido ${p.folio} y no te encuentra. ¿Vienes en camino?`);
   }
+  noRecogido(folio) {
+    const p = this.#enPuerta(folio);
+    if (!p.buscado) throw new Error("Primero avísale al cliente que ya estás en la puerta.");
+    p.estado = "no_recogido";
+    this.enviar(p.tel, `No te encontramos y tu pedido ${p.folio} regresó al restaurante. Si todavía lo quieres, escríbeme.`);
+  }
   entregado(folio) {
-    const p = this.#pedido(folio, "en_camino");
-    p.estado = "entregado";
+    const p = this.#enPuerta(folio);
+    p.estado = "entregado"; p.entregadoEn = Date.now();
+    if (p.tipo === "devolucion") return this.enviar(p.tel, `Listo, ya tienes tu devolución de ${pesos(p.monto)}. Una disculpa de nuevo.`);
     this.enviar(p.tel, `Pedido ${p.folio} entregado. ¡Buen provecho!`);
+  }
+
+  // ---------- Reclamos: el agente los registra, una persona decide ----------
+  reportar(tel, { folio, problema, detalle, prefiere, lineas }) {
+    const p = this.estado.pedidos.find((x) => x.tel === tel && x.folio === folio && !x.tipo);
+    if (!p) throw new Error("Ese folio no es de este cliente.");
+    if (p.estado !== "entregado") throw new Error("Ese pedido no está entregado. Si hay una queja, usa pasar_a_humano.");
+    if (!PROBLEMAS[problema]) throw new Error("Tipo de problema no válido.");
+    if (!String(detalle ?? "").trim()) throw new Error("Falta que el cliente cuente qué pasó.");
+    const previo = this.estado.reclamos.find((x) => x.folio === folio);
+    if (previo) throw new Error(previo.estado === "abierto" ? "Ya hay un reporte de este pedido en revisión: díselo al cliente." : "Este pedido ya tuvo un reporte resuelto: usa pasar_a_humano.");
+    if (Date.now() - p.entregadoEn > this.config.reclamoHoras * 3600e3) throw new Error(`Pasaron más de ${this.config.reclamoHoras} horas desde la entrega: usa pasar_a_humano.`);
+    const pedidas = (Array.isArray(lineas) ? lineas : []).map(Number);
+    let l = p.lineas.filter((x) => pedidas.includes(x.linea));
+    if (pedidas.length && l.length !== new Set(pedidas).size) throw new Error("Alguna línea no es de ese pedido.");
+    if (!l.length) l = p.lineas;
+    this.estado.reclamos.push({ folio, tel, problema, detalle: String(detalle).slice(0, 300), prefiere: prefiere === "devolucion" ? "devolucion" : prefiere === "reposicion" ? "reposicion" : null,
+      lineas: l.map((x) => ({ ...x })), importe: l.reduce((s, x) => s + x.precio * x.cantidad, 0), estado: "abierto" });
+    this.enviar(tel, `Lamento lo que pasó con tu pedido ${folio}. Ya le pasé el reporte al restaurante. Lo revisa una persona y te aviso por aquí si te lo reponemos o te devolvemos el dinero.`);
+    return "Reporte registrado.";
+  }
+  resolver(folio, decision) {
+    const q = this.estado.reclamos.find((x) => x.folio === folio && x.estado === "abierto");
+    if (!q) throw new Error("Ese reporte ya se resolvió.");
+    if (!["reposicion", "devolucion", "rechazado"].includes(decision)) throw new Error("Decisión no válida.");
+    q.estado = decision;
+    if (decision === "rechazado") return this.enviar(q.tel, `El restaurante revisó tu reporte del pedido ${folio} y esta vez no procede. Si no estás de acuerdo, dímelo y te paso con una persona.`);
+    const o = this.estado.pedidos.find((x) => x.folio === folio);
+    const n = { folio: `${this.config.prefijo}-${++this.estado.folio}`, tel: q.tel, tipo: decision, de: folio, nombre: o.nombre, punto: o.punto, referencia: o.referencia,
+      pago: null, pagaCon: null, version: 1, resumen: null, lineas: [] };
+    if (decision === "reposicion") {
+      Object.assign(n, { estado: "cocina", lineas: q.lineas });
+      this.enviar(q.tel, `Te lo reponemos sin costo. Ya está en cocina con el folio ${n.folio} y te aviso cuándo salir (${this.lugar(n)}).`);
+    } else {
+      Object.assign(n, { estado: "listo", monto: q.importe });
+      this.enviar(q.tel, `Te devolvemos ${pesos(q.importe)} en efectivo. El repartidor te los lleva y te aviso cuándo salir (${this.lugar(n)}).`);
+    }
+    this.estado.pedidos.push(n);
   }
   activos(tel) { return this.estado.pedidos.filter((p) => p.tel === tel && ACTIVOS.includes(p.estado)); }
 }
