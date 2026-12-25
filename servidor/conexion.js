@@ -101,13 +101,18 @@ export class Conexion {
     if (!enlace) await mandar(ruta, {});
     if ((enlace?.override_callback_uri ?? this.general) !== url) await mandar(ruta, { override_callback_uri: url, verify_token });
   }
+  // Cuenta de WhatsApp Business de nuestro número. Si el número no está en ella, los mensajes no llegarían: se dice cuáles hay.
   async #cuenta() {
-    if (this.cuenta) return this.cuenta;
-    const ids = new Set((this.datos.granular_scopes ?? []).filter((x) => PERMISOS.includes(x.scope)).flatMap((x) => x.target_ids ?? []));
+    const dada = this.cuenta, ids = dada ? [dada] : new Set((this.datos.granular_scopes ?? []).filter((x) => PERMISOS.includes(x.scope)).flatMap((x) => x.target_ids ?? []));
+    const hay = [];
     for (const id of ids) {
-      const { data } = await this.whatsapp.pedir(`${id}/phone_numbers?fields=id`).catch((e) => { if (!e.codigo) throw e; return { data: [] }; });
-      if (data.some((n) => n.id === this.whatsapp.telefonoId)) return (this.cuenta = id);
+      const { data } = await this.whatsapp.pedir(`${id}/phone_numbers?fields=id,display_phone_number`).catch((e) => { if (!e.codigo) throw e; return { data: [] }; });
+      const nuestro = data.find((n) => n.id === this.whatsapp.telefonoId);
+      if (nuestro) { this.numero ||= nuestro.display_phone_number; return (this.cuenta = id); }
+      hay.push(...data);
     }
+    if (hay.length) falla(`WHATSAPP_PHONE_ID no es de tu cuenta de WhatsApp. En Railway > Variables cámbialo por ${hay.map((n) => `${n.id}${n.display_phone_number ? ` (el del ${n.display_phone_number})` : ""}`).join(" o por ")}.`);
+    if (dada) return dada; // Meta no enseñó sus números, pero la cuenta la puso una persona
     falla("No encontré la cuenta de WhatsApp Business de este número. En Railway > Variables agrega WHATSAPP_WABA_ID con el “Identificador de la cuenta de WhatsApp Business” que muestra Meta junto al del número.");
   }
 }

@@ -165,6 +165,8 @@ export class Local {
     finally { this.revisando = false; this.revisado = Date.now(); this.#pintar(); }
   }
   alAbrir(origen) { if (origen !== this.origen || Date.now() - this.revisado > 600e3) this.revisar(origen); }
+  // Llegó un mensaje para un número que no es el configurado. 123456123 es el de los ejemplos de Meta.
+  mensajeAjeno(id) { console.error("Mensaje para otro número:", id); if (id !== "123456123") { this.ajeno = id; this.#pintar(); } }
   #tarjetaConexion() {
     if (!this.conexion) return "";
     const { r: { estado }, origen, pasos = [] } = this, faltan = pasos.filter((p) => !p.bien), listos = pasos.filter((p) => p.bien);
@@ -172,7 +174,8 @@ export class Local {
     if (!faltan.length && !estreno) return "";
     const liga = (ruta) => `<a href="${ruta}" target="_blank">${esc(origen + ruta)}</a>`;
     return `<h3>Conexión</h3><div class="o av">${faltan.map((p) => `<p><b>Falta: ${esc(p.titulo)}</b>\n${esc(p.texto)}</p>`).join("")}` +
-      (estreno && origen && this.conexion.numero ? `<p><b>Falta: el primer mensaje</b>\nEscribe “hola” por WhatsApp al ${esc(this.conexion.numero)}. Si no te contesta en un minuto, falta publicar la app en Meta. Ahí te pide estas dos direcciones:</p><p>Política de privacidad:\n${liga("/privacidad")}</p><p>Eliminación de datos:\n${liga("/borrar-datos")}</p>` : "") +
+      (estreno && this.ajeno ? `<p><b>Falta: corregir el número</b>\nLlegó un mensaje, pero para el número con identificador ${esc(this.ajeno)}. Ponlo en Railway > Variables, en WHATSAPP_PHONE_ID.</p>` : "") +
+      (estreno && origen ? `<p><b>Falta: el primer mensaje</b>\nEscribe “hola” por WhatsApp ${this.conexion.numero ? `al ${esc(this.conexion.numero)}` : "en el chat donde te llegó el mensaje de ejemplo de Meta"}. Si no te contesta en un minuto, falta publicar la app en Meta. Ahí te pide estas dos direcciones:</p><p>Política de privacidad:\n${liga("/privacidad")}</p><p>Eliminación de datos:\n${liga("/borrar-datos")}</p>` : "") +
       (listos.length ? `<p class="dim">Ya quedó: ${esc(listos.map((p) => p.titulo + (p.texto ? ` (${p.texto})` : "")).join(", "))}.</p>` : "") +
       `<div class="bot">${this.revisando ? `<p class="dim">Revisando…</p>` : boton("revisar", "Revisar otra vez")}</div></div>`;
   }

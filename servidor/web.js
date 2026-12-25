@@ -42,7 +42,10 @@ export function crearWeb({ locales, local, secreto, verificacion, clave, segura 
       const cuerpo = await leer(q, 5_000_000);
       if (!firmaValida(cuerpo, q.headers["x-hub-signature-256"], secreto)) return responder(401);
       for (const e of JSON.parse(cuerpo).entry ?? []) for (const c of e.changes ?? [])
-        if (c.field === "messages") locales.get(c.value?.metadata?.phone_number_id)?.entrar(c.value);
+        if (c.field === "messages") {
+          const id = c.value?.metadata?.phone_number_id, suyo = locales.get(id);
+          if (suyo) suyo.entrar(c.value); else if (c.value?.messages) local.mensajeAjeno(id);
+        }
       return responder(200);
     }
     if (ruta === "/privacidad" || ruta === "/borrar-datos") return html(200, privacidad(local.config));

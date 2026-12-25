@@ -272,7 +272,8 @@ test("explica en español lo que está mal conectado", async () => {
   await caso({ app: appDeMeta({ tokens: {} }) }, "Permiso de WhatsApp", /Venció.*WHATSAPP_TOKEN/);
   const mala = appDeMeta({ secreto: "otra" }); await caso({ app: mala }, "Clave secreta de la app", /WHATSAPP_APP_SECRET.*signature/); assert.deepEqual(mala.cambios, []);
   await caso({ app: appDeMeta() }, "Entrada de mensajes", /no aceptó la dirección https:\/\/yo\.example\/webhook/);
-  await caso({ app: appDeMeta({ general: "https://yo.example/webhook", cuentas: { 70: ["222"] } }) }, "Entrada de mensajes", /WHATSAPP_WABA_ID/);
+  await caso({ app: appDeMeta({ general: "https://yo.example/webhook", cuentas: { 70: ["222"] } }) }, "Entrada de mensajes", /WHATSAPP_PHONE_ID.*222/);
+  await caso({ app: appDeMeta({ general: "https://yo.example/webhook", cuentas: {} }) }, "Entrada de mensajes", /WHATSAPP_WABA_ID/);
   await caso({ app: appDeMeta(), probarIA: async () => { throw Object.assign(new Error("invalid x-api-key"), { status: 401 }); } }, "Asistente de Claude", /ANTHROPIC_API_KEY/);
   await caso({ app: appDeMeta(), probarIA: async () => { throw Object.assign(new Error("Your credit balance is too low"), { status: 400 }); } }, "Asistente de Claude", /No hay saldo/);
 });
@@ -299,4 +300,13 @@ test("borrar los datos de un cliente", async () => {
   const guardado = JSON.stringify(s.local.almacen.leer());
   assert.doesNotMatch(guardado, new RegExp(ANA + "|nuez")); assert.equal(r.estado.pedidos[0].nombre, null); assert.equal(r.total(r.estado.pedidos[0]), 140, "las cuentas no cambian");
   assert.match(guardado, /5214770000002/); assert.throws(() => s.local.accion("olvidar", ANA), /no existe/);
+});
+
+test("sin número visible también guía, y avisa si llega un mensaje para otro número", async () => {
+  const s = await montar({ app: appDeMeta({ general: "https://yo.example/webhook" }) });
+  await s.local.revisar("https://yo.example"); await hasta(() => !s.local.revisando);
+  s.local.conexion.numero = undefined; assert.match(s.local.vista().html, /primer mensaje<\/b>\nEscribe “hola” por WhatsApp en el chat[\s\S]*borrar-datos/);
+  const otro = (id) => s.avisar({ metadata: { phone_number_id: id }, messages: [{ id: "z", from: ANA, type: "text", text: { body: "hola" } }] });
+  await otro("123456123"); assert.doesNotMatch(s.local.vista().html, /corregir el número/);
+  await otro("333"); assert.match(s.local.vista().html, /corregir el número[\s\S]*333/); assert.equal(s.enviados.length, 0);
 });
