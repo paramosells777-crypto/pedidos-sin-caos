@@ -332,3 +332,12 @@ test("los adornos se sirven sin clave y con su tipo", async () => {
   }
   assert.equal((await fetch(`${s.web}/adornos/sancreek-LICENSE.txt`)).status, 404);
 });
+
+test("dice por qué no llegó un mensaje, también al repartidor", async () => {
+  const s = await montar({ meta: () => [400, { error: { code: 131030, message: "no permitido" } }] });
+  await s.texto(ANA, "hola"); await hasta(() => /Mensajes sin entregar[\s\S]*número de prueba[\s\S]*campo “Para”/.test(s.local.vista().html));
+  const rep = "5214779999999"; await s.texto(rep, "hola");
+  await hasta(() => /Repartidor[\s\S]*número de prueba/.test(s.local.vista().html));
+  s.local.accion("enterado", ANA); s.local.accion("enterado", Object.keys(s.local.r.estado.reparto)[0]);
+  assert.doesNotMatch(s.local.vista().html, /Mensajes sin entregar/);
+});

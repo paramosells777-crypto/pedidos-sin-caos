@@ -9,6 +9,12 @@ import { recibirDeRepartidor, avisarListos, hayRepartidor } from "./reparto.js";
 const RAIZ = new URL("../", import.meta.url);
 const MAX_MENSAJES = 60, MAX_VISTOS = 3000, LIMITE_10_MIN = 40;
 // 521 477…, 52 477… y 477… son el mismo celular mexicano.
+// Lo que cocina puede arreglar, según el código de error de Meta.
+const MOTIVOS = {
+  131030: "Es un número de prueba y este celular no está en la lista. En Meta, en la pantalla donde mandaste el mensaje de ejemplo, agrégalo en el campo “Para” y pídele que escriba otra vez.",
+  131047: "Pasaron más de 24 horas desde su último mensaje. Tiene que escribir primero.",
+  190: "Venció el permiso de WhatsApp. Mira el recuadro Conexión.",
+};
 const mismo = (t) => String(t).replace(/\D/g, "").replace(/^(?:521?)?(\d{10})$/, "52$1");
 
 export class Local {
@@ -64,7 +70,7 @@ export class Local {
     this.#pintar();
   }
   #fallo(m, motivo, codigo) {
-    m.fallo = true;
+    m.fallo = true; if (codigo) m.codigo = codigo;
     console.error(`WhatsApp no entregó un mensaje${codigo ? ` (código ${codigo})` : ""}: ${motivo}`);
     if (codigo === 190) this.revisar(); // el permiso venció: la tableta dice qué hacer
   }
@@ -183,10 +189,11 @@ export class Local {
   // ---------- Pantalla de cocina ----------
   vista() {
     const { r } = this, noLlegaron = [];
-    for (const [tel, c] of Object.entries(r.estado.chats)) if (c.mensajes.some((m) => m.fallo && !m.enterado)) noLlegaron.push(tel);
+    for (const [tel, c] of [...Object.entries(r.estado.chats), ...Object.entries(r.estado.reparto)]) if (c.mensajes.some((m) => m.fallo && !m.enterado)) noLlegaron.push(tel);
+    const motivo = (t) => MOTIVOS[this.#buzon(t).mensajes.findLast((m) => m.fallo && !m.enterado).codigo] ?? "No le llegó nuestro último mensaje. Llámale si tiene un pedido.";
     const sinReparto = !hayRepartidor(r, this.repartidores);
     const avisos = this.#tarjetaConexion() + (sinReparto ? `<h3>Falta el repartidor</h3><div class="o av"><p>Todavía no inicia turno. Pídele que mande “hola” por WhatsApp al número del restaurante; si no, no le llegan los pedidos.</p></div>` : "") +
-      (noLlegaron.length ? "<h3>Mensajes sin entregar</h3>" + noLlegaron.map((t) => `<div class="o av"><b>${esc(r.cliente(t).nombre ?? "")} ${esc(verTel(t))}</b><p>No le llegó nuestro último mensaje. Llámale si tiene un pedido.</p><div class="bot">${boton("enterado", "Enterado", t)}</div></div>`).join("") : "");
+      (noLlegaron.length ? "<h3>Mensajes sin entregar</h3>" + noLlegaron.map((t) => `<div class="o av"><b>${esc(r.estado.reparto[t] ? "Repartidor" : r.cliente(t).nombre ?? "")} ${esc(verTel(t))}</b><p>${esc(motivo(t))}</p><div class="bot">${boton("enterado", "Enterado", t)}</div></div>`).join("") : "");
     const v = htmlCocina(r, { avisos, foto: (m) => (m.foto ? `<img src="/cocina/foto/${encodeURIComponent(m.foto)}" alt="Foto que mandó el cliente" style="max-width:100%;border-radius:8px">` : "") });
     return { ...v, pendientes: [...v.pendientes, ...noLlegaron.map((t) => "n" + t)], agotados: r.estado.agotados, apertura: r.estado.apertura ?? "" };
   }
@@ -197,7 +204,7 @@ export class Local {
   }
   tieneFoto(id) { return Object.values(this.r.estado.chats).some((c) => c.mensajes.some((m) => m.foto === id)); }
   accion(a, x, texto) {
-    if (a === "enterado") { for (const m of this.r.estado.chats[x]?.mensajes ?? []) if (m.fallo) m.enterado = true; }
+    if (a === "enterado") { for (const m of this.#buzon(x)?.mensajes ?? []) if (m.fallo) m.enterado = true; }
     else {
       if (!Object.hasOwn(ACCIONES_COCINA, a)) throw new Error("Acción desconocida.");
       if (["humano", "devolver", "perdonar", "olvidar"].includes(a) && !Object.hasOwn(this.r.estado.chats, x)) throw new Error("Esa conversación no existe.");
