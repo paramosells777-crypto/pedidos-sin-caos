@@ -47,7 +47,7 @@ export class Local {
   // Para revisar el servidor desde fuera: solo cantidades, nada de clientes.
   salud() {
     return { version: process.env.RAILWAY_GIT_COMMIT_SHA?.slice(0, 7), encendidoHaceMin: Math.round((Date.now() - this.desde) / 60000), ultimoHaceMin: this.registro.length ? Math.round((Date.now() - this.registro.at(-1).hora) / 60000) : null,
-      conexion: Object.fromEntries((this.pasos ?? []).map((p) => [p.titulo, p.bien])), mensajes: this.cuentas, esperanPersona: Object.values(this.r.estado.chats).filter((c) => c.humano).length };
+      conexion: Object.fromEntries((this.pasos ?? []).map((p) => [p.titulo, p.bien])), mensajes: this.cuentas, meta: this.conexion?.detalle, esperanPersona: Object.values(this.r.estado.chats).filter((c) => c.humano).length };
   }
 
   // Después de cualquier cambio: guardar primero, luego avisar.

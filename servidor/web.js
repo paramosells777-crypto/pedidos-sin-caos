@@ -40,6 +40,7 @@ export function crearWeb({ locales, local, secreto, verificacion, clave, segura 
     }
     if (ruta === "/webhook" && q.method === "POST") {
       const cuerpo = await leer(q, 5_000_000);
+      local.cuentas["avisos de Meta"] = (local.cuentas["avisos de Meta"] ?? 0) + 1;
       if (!firmaValida(cuerpo, q.headers["x-hub-signature-256"], secreto)) { local.anotar("firma mala", "Llegó un aviso con firma incorrecta: revisa WHATSAPP_APP_SECRET"); return responder(401); }
       for (const e of JSON.parse(cuerpo).entry ?? []) for (const c of e.changes ?? [])
         if (c.field !== "messages") local.anotar(`aviso ${c.field}`, `Meta mandó un aviso de tipo “${c.field}”`);
@@ -90,6 +91,7 @@ export function crearWeb({ locales, local, secreto, verificacion, clave, segura 
     return responder(404);
   }
   return createServer((q, s) => atender(q, s).catch((e) => {
+    if (!e.estado) local.cuentas["errores internos"] = (local.cuentas["errores internos"] ?? 0) + 1;
     if (!e.estado) console.error("Error atendiendo", q.method, q.url?.split("?")[0], e.message);
     if (!s.headersSent) { s.writeHead(e.estado ?? 500); s.end(); } else s.destroy();
   }));

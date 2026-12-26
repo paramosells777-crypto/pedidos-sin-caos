@@ -350,7 +350,7 @@ test("registro: se ve el recorrido de cada mensaje, y /salud no enseña clientes
   await s.avisar({ messages: [] }, "sha256=00"); assert.match(ver(), /firma incorrecta/);
   await s.avisar({ messages: [{ id: "st", from: ANA, type: "sticker" }] }); assert.match(ver(), /tipo “sticker”/);
   const salud = await (await fetch(s.web + "/salud")).text();
-  assert.deepEqual(JSON.parse(salud).mensajes, { "recibidos de clientes": 2, "al asistente": 1, aceptados: 1, entregados: 1, "firma mala": 1, "sin texto": 1 }); assert.doesNotMatch(salud, /0001/);
+  assert.deepEqual(JSON.parse(salud).mensajes, { "avisos de Meta": 4, "recibidos de clientes": 2, "al asistente": 1, aceptados: 1, entregados: 1, "firma mala": 1, "sin texto": 1 }); assert.doesNotMatch(salud, /0001/);
   await s.avisar({ messages: [{ id: "sr", type: "text" }] }); assert.match(ver(), /sin remitente \(id, type\)/);
   await s.avisar({ errors: [{ code: 131000, title: "x" }] }); assert.match(ver(), /131000/);
   await s.texto("5214779999999", "hola"); assert.match(ver(), /repartidor ···9999/);

@@ -36,7 +36,18 @@ export class Conexion {
         if (origen) meta.push(await paso("Entrada de mensajes", () => this.#entrada(origen + "/webhook")));
       }
     }
+    if (meta[0].bien) this.detalle = await this.#detalle();
     return [...(await Promise.all(aparte)), ...meta];
+  }
+
+  // Cómo tiene Meta configurado el número, para diagnosticar desde /salud. Sin claves ni identificadores.
+  async #detalle() {
+    const w = this.whatsapp, ver = (hacer) => hacer().catch((e) => "no se pudo ver: " + String(e.message).slice(0, 160));
+    const campo = (f) => ver(async () => (await w.pedir(`${w.telefonoId}?fields=${f}`))[f] ?? null);
+    const [estado, modo, salud, avisos, app, enlaces] = await Promise.all([campo("status"), campo("account_mode"), campo("health_status"), campo("webhook_configuration"),
+      ver(async () => (await w.pedir(`${this.app}/subscriptions`, { token: `${this.app}|${this.secreto}` })).data.map((x) => ({ objeto: x.object, activo: x.active, direccion: x.callback_url, campos: x.fields?.map((f) => `${f.name} ${f.version ?? ""}`.trim()) }))),
+      ver(async () => (await w.pedir(`${await this.#cuenta()}/subscribed_apps`)).data.map((x) => ({ nuestra: String(x.whatsapp_business_api_data?.id) === this.app, desvio: x.override_callback_uri ?? null })))]);
+    return { estado, modo, avisos, app, enlaces, salud: salud?.entities ? { general: salud.can_send_message, partes: salud.entities.map((x) => ({ parte: x.entity_type, puede: x.can_send_message, errores: x.errors?.map((y) => `${y.error_code}: ${y.error_description}`), nota: x.additional_info })) } : salud };
   }
 
   async #claude() {
