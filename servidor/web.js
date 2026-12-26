@@ -33,14 +33,14 @@ export function crearWeb({ locales, local, secreto, verificacion, clave, segura 
     const html = (estado, cuerpo) => responder(estado, cuerpo, "text/html; charset=utf-8", { "content-security-policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'", "referrer-policy": "no-referrer" });
     const pagina = async (archivo, estado = 200) => html(estado, await readFile(new URL(archivo, RAIZ)));
 
-    if (ruta === "/salud") return responder(200, "ok");
+    if (ruta === "/salud") return responder(200, JSON.stringify(local.salud()), "application/json");
     if (ruta === "/webhook" && q.method === "GET") {
       const p = url.searchParams, ok = p.get("hub.mode") === "subscribe" && iguales(p.get("hub.verify_token"), verificacion);
       return ok ? responder(200, p.get("hub.challenge") ?? "") : responder(403);
     }
     if (ruta === "/webhook" && q.method === "POST") {
       const cuerpo = await leer(q, 5_000_000);
-      if (!firmaValida(cuerpo, q.headers["x-hub-signature-256"], secreto)) return responder(401);
+      if (!firmaValida(cuerpo, q.headers["x-hub-signature-256"], secreto)) { local.anotar("firma mala", "Llegó un aviso con firma incorrecta: revisa WHATSAPP_APP_SECRET"); return responder(401); }
       for (const e of JSON.parse(cuerpo).entry ?? []) for (const c of e.changes ?? [])
         if (c.field === "messages") {
           const id = c.value?.metadata?.phone_number_id, suyo = locales.get(id);

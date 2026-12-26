@@ -341,3 +341,16 @@ test("dice por qué no llegó un mensaje, también al repartidor", async () => {
   s.local.accion("enterado", ANA); s.local.accion("enterado", Object.keys(s.local.r.estado.reparto)[0]);
   assert.doesNotMatch(s.local.vista().html, /Mensajes sin entregar/);
 });
+
+test("registro: se ve el recorrido de cada mensaje, y /salud no enseña clientes", async () => {
+  const s = await montar(); const ver = () => s.local.vista().registro.map((x) => x.texto).join("\n");
+  await s.texto(ANA, "mi secreto"); await s.espera(ANA, /^Hola$/); await hasta(() => /aceptó/.test(ver()));
+  await s.avisar({ statuses: [{ id: "x", status: "delivered", recipient_id: ANA }] });
+  assert.match(ver(), /entregada[\s\S]*aceptó[\s\S]*preparando[\s\S]*Llegó un mensaje \(cliente ···0001\)/); assert.doesNotMatch(ver(), /secreto|4770000001/);
+  await s.avisar({ messages: [] }, "sha256=00"); assert.match(ver(), /firma incorrecta/);
+  await s.avisar({ messages: [{ id: "st", from: ANA, type: "sticker" }] }); assert.match(ver(), /tipo “sticker”/);
+  const salud = await (await fetch(s.web + "/salud")).text();
+  assert.deepEqual(JSON.parse(salud).mensajes, { recibidos: 2, "al asistente": 1, aceptados: 1, entregados: 1, "firma mala": 1, "sin texto": 1 }); assert.doesNotMatch(salud, /0001|cliente/);
+  await s.texto("5214779999999", "hola"); assert.match(ver(), /repartidor ···9999/);
+  s.local.accion("olvidar", ANA); assert.doesNotMatch(ver(), /0001/);
+});

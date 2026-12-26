@@ -11,6 +11,7 @@ function pintar(v) {
   conocidos = new Set(pendientes);
   for (const c of $("agot").querySelectorAll("input")) c.checked = v.agotados.includes(c.value);
   for (const b of $("horario").children) b.disabled = b.dataset.x === v.apertura; // el que está puesto
+  $("registro").replaceChildren(...(v.registro.length ? v.registro.map((x) => `${new Date(x.hora).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false })}  ${x.texto}${x.veces > 1 ? ` × ${x.veces}` : ""}`) : ["Todavía no llega ningún mensaje desde que se encendió el servidor."]).map((t) => Object.assign(document.createElement("p"), { textContent: t })));
   tiempos(datos.minutosAlerta);
 }
 async function mandar(a, x, texto) {
