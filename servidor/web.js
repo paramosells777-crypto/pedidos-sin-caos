@@ -42,7 +42,8 @@ export function crearWeb({ locales, local, secreto, verificacion, clave, segura 
       const cuerpo = await leer(q, 5_000_000);
       if (!firmaValida(cuerpo, q.headers["x-hub-signature-256"], secreto)) { local.anotar("firma mala", "Llegó un aviso con firma incorrecta: revisa WHATSAPP_APP_SECRET"); return responder(401); }
       for (const e of JSON.parse(cuerpo).entry ?? []) for (const c of e.changes ?? [])
-        if (c.field === "messages") {
+        if (c.field !== "messages") local.anotar(`aviso ${c.field}`, `Meta mandó un aviso de tipo “${c.field}”`);
+        else {
           const id = c.value?.metadata?.phone_number_id, suyo = locales.get(id);
           if (suyo) suyo.entrar(c.value); else if (c.value?.messages) local.mensajeAjeno(id);
         }

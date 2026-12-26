@@ -95,7 +95,8 @@ export class Local {
 
   // ---------- Entrada ----------
   // Recibe el contenido de un aviso de Meta. Guarda antes de regresar, para que Meta pueda dar por entregado el mensaje.
-  entrar({ messages = [], statuses = [] }) {
+  entrar({ messages = [], statuses = [], errors = [] }) {
+    for (const x of errors) this.anotar(`error de Meta ${x.code}`, `Meta reportó un error: ${x.title ?? ""} [${x.code}]`);
     const vistos = this.r.estado.vistos;
     let hay = false;
     for (const s of statuses) {
@@ -107,11 +108,12 @@ export class Local {
     }
     for (const m of messages) {
       const tel = this.#quien(m);
-      if (!m.id || !tel) continue;
+      // Solo los nombres de los campos, para saber qué formato es sin guardar datos de nadie.
+      if (!m.id || !tel) { this.anotar("sin remitente", `Llegó un mensaje sin remitente (${Object.keys(m).join(", ")})`); continue; }
       const visto = createHash("sha256").update(m.id).digest("base64url").slice(0, 22); // el id original lleva escondido el teléfono
-      if (vistos.includes(visto)) continue; // Meta a veces repite avisos
+      if (vistos.includes(visto)) { this.anotar("repetidos", "Meta repitió un aviso", tel); continue; }
       vistos.push(visto); hay = true;
-      this.anotar("recibidos", "Llegó un mensaje", tel);
+      this.anotar(this.repartidores.includes(mismo(tel)) ? "recibidos del repartidor" : "recibidos de clientes", "Llegó un mensaje", tel);
       // El repartidor se guarda con el mismo formato que la configuración, mande como mande su número.
       if (this.repartidores.includes(mismo(tel))) recibirDeRepartidor(this.r, mismo(tel), { boton: m.interactive?.button_reply?.id });
       else this.#deCliente(tel, m);
