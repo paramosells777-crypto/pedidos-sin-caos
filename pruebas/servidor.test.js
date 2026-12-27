@@ -365,4 +365,6 @@ test("un cliente frenado no rebota: al permitirle pedir, el agente le contesta y
   assert.equal((await (await fetch(s.web + "/salud")).json()).clientesFrenados, 1);
   s.local.accion("perdonar", ANA);
   await s.espera(ANA, /Total/); assert.equal(r.chat(ANA).humano, null); assert.equal(r.cliente(ANA).bloqueado, false);
+  assert.deepEqual((await (await fetch(s.web + "/salud")).json()).motivos, { "pedidos fallidos": 1 });
+  await hasta(() => !s.local.pensando.size && !s.local.enviando.size && !s.local.relojes.size);
 });

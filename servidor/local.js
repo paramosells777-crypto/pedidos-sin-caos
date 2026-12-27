@@ -44,10 +44,18 @@ export class Local {
     this.registro = this.registro.slice(-30);
     this.#pintar();
   }
+  // Por qué pasaron conversaciones a una persona: solo el tipo, porque el motivo completo puede traer datos del cliente.
+  #motivos() {
+    const TIPOS = [["pedidos fallidos", /fallid|autoriz|frenad|bloquead/i], ["horario", /cerrad|horario|abiert|abre|domingo/i], ["asistente falló", /no pudo contestar/i], ["alergia o dieta", /al[eé]rgi|dieta|diabet|intoleran/i], ["pidió una persona", /persona|humano|encargad/i], ["datos personales", /datos/i], ["cambio o cancelación", /cambi|cancel|modific/i], ["problema con entrega", /queja|entreg|falt|lleg/i], ["demasiados mensajes", /demasiados/i]];
+    const n = {};
+    for (const c of Object.values(this.r.estado.chats)) { const m = c.humano ?? c.atendido; if (!m) continue; const t = TIPOS.find(([, re]) => re.test(m))?.[0] ?? "otro"; n[t] = (n[t] ?? 0) + 1; }
+    return n;
+  }
   // Para revisar el servidor desde fuera: solo cantidades, nada de clientes.
   salud() {
     return { version: process.env.RAILWAY_GIT_COMMIT_SHA?.slice(0, 7), encendidoHaceMin: Math.round((Date.now() - this.desde) / 60000), ultimoHaceMin: this.registro.length ? Math.round((Date.now() - this.registro.at(-1).hora) / 60000) : null,
-      conexion: Object.fromEntries((this.pasos ?? []).map((p) => [p.titulo, p.bien])), mensajes: this.cuentas, horario: this.r.estado.apertura || "normal", abierto: this.r.abierto(), clientesFrenados: Object.keys(this.r.estado.chats).filter((t) => this.r.cliente(t).bloqueado).length, meta: this.conexion?.detalle, esperanPersona: Object.values(this.r.estado.chats).filter((c) => c.humano).length };
+      conexion: Object.fromEntries((this.pasos ?? []).map((p) => [p.titulo, p.bien])), mensajes: this.cuentas, horario: this.r.estado.apertura || "normal", abierto: this.r.abierto(), clientesFrenados: Object.keys(this.r.estado.chats).filter((t) => this.r.cliente(t).bloqueado).length, motivos: this.#motivos(),
+      autorizados: Object.keys(this.r.estado.perdones).length, dijoCerrado: Object.values(this.r.estado.chats).flatMap((c) => c.mensajes).filter((m) => m.de === "agente" && /cerrad/i.test(m.texto)).map((m) => Math.round((Date.now() - m.hora) / 60000)).slice(-10), meta: this.conexion?.detalle, esperanPersona: Object.values(this.r.estado.chats).filter((c) => c.humano).length };
   }
 
   // Después de cualquier cambio: guardar primero, luego avisar.
