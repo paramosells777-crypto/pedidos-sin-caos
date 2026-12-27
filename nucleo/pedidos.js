@@ -86,7 +86,15 @@ export class Restaurante {
     const faltas = Math.max(0, total - (this.estado.perdones[tel] ?? 0));
     return { nombre: suyos.findLast((p) => p.nombre)?.nombre ?? null, entregados, faltas, bloqueado: faltas >= this.config.maxFaltas };
   }
-  perdonar(tel) { this.estado.perdones[tel] = (this.estado.perdones[tel] ?? 0) + this.cliente(tel).faltas; }
+  // Una persona lo autoriza a pedir. Si la conversación estaba con ella, regresa al agente: devolverla sin permiso solo la haría rebotar.
+  perdonar(tel) {
+    this.estado.perdones[tel] = (this.estado.perdones[tel] ?? 0) + this.cliente(tel).faltas;
+    const c = this.chat(tel);
+    if (!c.humano) return false;
+    c.atendido = "Tenía pedidos fallidos y ya lo autorizaron a pedir. Retoma lo que pidió en sus últimos mensajes y tómale el pedido.";
+    c.humano = null;
+    return true; // el agente contesta aunque lo último haya sido el aviso de que lo atendería una persona
+  }
   // Borra lo que identifica a un cliente. De sus pedidos queda lo necesario para las cuentas. El aviso de privacidad promete esto mismo.
   olvidar(tel) {
     const e = this.estado;

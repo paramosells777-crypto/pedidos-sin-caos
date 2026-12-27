@@ -356,3 +356,13 @@ test("registro: se ve el recorrido de cada mensaje, y /salud no enseña clientes
   await s.texto("5214779999999", "hola"); assert.match(ver(), /repartidor ···9999/);
   s.local.accion("olvidar", ANA); assert.doesNotMatch(ver(), /0001/);
 });
+
+test("un cliente frenado no rebota: al permitirle pedir, el agente le contesta y le toma el pedido", async () => {
+  const s = await montar({ guion: (b) => (/TIENE PEDIDOS FALLIDOS/.test(JSON.stringify(b.messages)) ? { usar: [["pasar_a_humano", { motivo: "Tiene pedidos fallidos" }]] } : ordenar(b)) }), { r } = s.local;
+  for (const folio of ["P-1", "P-2"]) r.estado.pedidos.push({ folio, tel: ANA, estado: "rechazado", motivo: "broma", nombre: "Ana", lineas: [] });
+  await s.texto(ANA, "unos chilaquiles"); await hasta(() => r.chat(ANA).humano && !s.local.pensando.size);
+  const html = s.local.vista().html; assert.match(html, /2 pedidos marcados como broma[\s\S]*Permitirle pedir/); assert.doesNotMatch(html, /Devolver al agente/);
+  assert.equal((await (await fetch(s.web + "/salud")).json()).clientesFrenados, 1);
+  s.local.accion("perdonar", ANA);
+  await s.espera(ANA, /Total/); assert.equal(r.chat(ANA).humano, null); assert.equal(r.cliente(ANA).bloqueado, false);
+});
