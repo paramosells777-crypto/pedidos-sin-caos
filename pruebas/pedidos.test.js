@@ -151,3 +151,13 @@ test("el menú en imagen existe y cubre todos los productos", async () => {
   const r = nuevo(); r.recibir(T, "hola"); r.enviarMenu(T);
   assert.equal(r.chat(T).mensajes.at(-1).imagenes.length, 2); assert.match(historial(r, T)[1].content, /^\[Menú enviado/);
 });
+test("horario: el agente recibe una sola instrucción, según lo que puso cocina", () => {
+  const r = nuevo(); r.ahora = () => new Date("2026-01-04T23:00:00-06:00"); // domingo en la noche
+  const ve = () => instrucciones(r) + historial(r, T).at(-1).content; r.recibir(T, "hola");
+  assert.match(ve(), /lunes a sábado/); assert.match(ve(), /, CERRADO/);
+  r.cambiarHorario("abierto"); assert.doesNotMatch(ve(), /lunes a sábado|CERRADO|Si está cerrado/); assert.match(ve(), /ABIERTO: toma todos/);
+  const pasar = herramientas(r, T, {}).find((h) => h.name === "pasar_a_humano").execute;
+  assert.throws(() => pasar({ motivo: "Quiere pedir pero está cerrado" }), /abierto ahora/); assert.equal(r.chat(T).humano, null);
+  pasar({ motivo: "Es alérgica a la nuez" }); assert.ok(r.chat(T).humano);
+  r.cambiarHorario("cerrado"); assert.doesNotMatch(ve(), /lunes a sábado|ABIERTO/); assert.match(ve(), /no hay servicio/);
+});

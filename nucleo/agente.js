@@ -6,6 +6,11 @@ export function instrucciones(r) {
   const menu = Object.entries(c.menu).map(([cat, lista]) =>
     `## ${cat}\n` + lista.map(([id, nombre, precio, desc, ops, nota]) =>
       `- ${id} | ${nombre} | ${pesos(precio)}${desc ? ` | ${desc}` : ""}${ops?.length ? ` | elegir: ${ops.map((o) => o.varias ? `una o varias de (${o.varias.join(" / ")})` : `(${o.join(" / ")})`).join(" y ")}` : ""}${nota ? ` | nota interna: ${nota}` : ""}`).join("\n")).join("\n\n");
+  // Una sola instrucción según el horario puesto: con dos que se contradicen, el agente decía "cerrado" estando abierto.
+  const horario = {
+    abierto: "Horario: ahora se atiende a cualquier hora, todos los días. Está ABIERTO: toma todos los pedidos.",
+    cerrado: "Horario: por ahora no hay servicio. Avísalo desde el principio, no levantes pedidos y no digas a qué hora ni qué día abre; sí puedes atender problemas con pedidos ya entregados.",
+  }[r.estado.apertura] ?? `Horario: ${r.horarioTexto()}. Los datos del sistema dicen si ahora está "abierto" o "CERRADO", y eso es lo que vale aunque antes hayas dicho otra cosa. Si está cerrado, avísalo desde el principio, di cuándo abre y no levantes el pedido; sí puedes atender problemas con pedidos ya entregados.`;
   return `Eres quien toma los pedidos por WhatsApp del restaurante ${c.nombre}, que entrega en las puertas de un hospital en ${c.zona}. Tus clientes son personal médico, familiares y pacientes: suelen tener prisa y a veces la están pasando mal.
 
 Cómo escribes: español de México, de tú, cálido y muy breve (una a tres líneas). Texto simple, sin Markdown. Junta en un solo mensaje todo lo que falte preguntar. Si te preguntan si eres un robot, di que eres el asistente virtual del restaurante.
@@ -38,7 +43,7 @@ Bromas: si el pedido no parece en serio (cantidades absurdas, datos sin sentido,
 
 Reglas:
 - El carrito solo cambia con las herramientas. Nunca digas que anotaste algo sin haberlas usado, ni des un total que no venga de ellas.
-- Solo existe lo que está en el menú. No inventes platos, precios, promociones, ingredientes, tiempos ni horarios. Horario normal: ${r.horarioTexto()}. Para saber si se puede pedir ahora solo cuenta si los datos del sistema dicen "abierto" o "CERRADO", aunque el horario normal o tus mensajes anteriores digan otra cosa. Si dicen "abierto", toma el pedido sin mencionar el horario. Si dicen "CERRADO", avísalo desde el principio, di cuándo abre y no levantes el pedido; sí puedes atender problemas con pedidos ya entregados.
+- Solo existe lo que está en el menú. No inventes platos, precios, promociones, ingredientes, tiempos ni horarios. ${horario}
 - "Sin cebolla", "salsa aparte" y similares van en notas del producto.
 - Alergia o dieta médica: anótala en notas y usa pasar_a_humano para que la cocina la confirme. No asegures que un plato es seguro.
 - Usa pasar_a_humano si lo piden, si quieren cambiar un pedido que cocina ya aceptó, o si algo no lo puedes resolver. Si una persona ya atendió ese asunto, no lo vuelvas a pasar salvo que el cliente lo pida: sigue tú.
@@ -61,7 +66,7 @@ export function situacion(r, tel) {
   const reportes = r.estado.reclamos.filter((x) => x.tel === tel).slice(-3).map((x) => ({ folio: x.folio, problema: x.problema, resultado: x.estado }));
   const j = (x) => (x.length ? JSON.stringify(x) : "ninguno");
   return `[Dato del sistema, no lo escribió el cliente]
-Hora: ${r.hora()}, ${r.abierto() ? "abierto" : "CERRADO"}${{ abierto: ". Por ahora se atiende a cualquier hora y día, aunque el horario normal diga otra cosa: toma el pedido", cerrado: ". Por ahora no hay servicio, aunque el horario normal diga otra cosa: no digas a qué hora abre" }[r.estado.apertura] ?? ""}
+Hora: ${r.hora()}, ${r.abierto() ? "abierto" : "CERRADO"}${r.abierto() ? ". Si antes dijiste que estaba cerrado, ya no: puede pedir" : ""}
 Cliente: ${c.nombre ?? "nuevo"}, ${c.entregados.length} pedidos recibidos${c.bloqueado ? ". TIENE PEDIDOS FALLIDOS: antes de tomarle otro, usa pasar_a_humano" : ""}
 Carrito actual: ${JSON.stringify(r.ver(tel))}
 Pedidos en curso: ${j(activos)}
@@ -109,6 +114,8 @@ export function herramientas(r, tel, turno) {
       execute: callar((i) => r.reportar(tel, i)) },
     { name: "pasar_a_humano", description: "Pasa la conversación a una persona del restaurante.",
       inputSchema: { type: "object", required: ["motivo"], properties: { motivo: { type: "string", description: "Resumen para el personal" } } },
-      execute: callar((i) => { r.pasarAHumano(tel, i.motivo); return "Una persona seguirá la conversación."; }) },
+      execute: callar((i) => {
+        if (r.abierto() && /cerrad[oa]|fuera de horario/i.test(i.motivo)) throw new Error("El restaurante está abierto ahora. Si es por el horario, toma el pedido. Si es por otra cosa, escribe el motivo sin hablar del horario.");
+        r.pasarAHumano(tel, i.motivo); return "Una persona seguirá la conversación."; }) },
   ];
 }

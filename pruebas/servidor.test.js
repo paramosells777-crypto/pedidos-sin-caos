@@ -317,7 +317,7 @@ test("cocina abre a toda hora o cierra, y se conserva al reiniciar", async () =>
   assert.equal(r.abierto(), false);
   s.local.accion("horario", "abierto"); assert.equal(r.abierto(), true); assert.match(s.local.vista().html, /Abierto a toda hora/);
   await s.texto(ANA, "x"); await s.espera(ANA, /Total/); await s.tocar(ANA, s.botones(ANA)[0].id); await s.espera(ANA, /Recibí tu pedido/);
-  assert.match(JSON.stringify(s.pedidosClaude[0].messages.at(-1)), /a cualquier hora/);
+  assert.match(JSON.stringify(s.pedidosClaude[0].messages.at(-1)), /23:00, abierto/); assert.match(s.pedidosClaude[0].system[0].text, /a cualquier hora/);
   assert.equal(s.local.almacen.leer().apertura, "abierto");
   r.ahora = () => new Date("2026-01-05T10:00:00-06:00");
   s.local.accion("horario", "cerrado"); assert.equal(r.abierto(), false);
