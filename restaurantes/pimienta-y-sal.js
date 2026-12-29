@@ -52,7 +52,7 @@ export default {
       ["chilamolletes-suizos", "Chilamolletes gratinados suizos", 105],
       ["extra-pollo", "Extra de pollo para chilamolletes", 15, "", [], "Solo junto con chilamolletes"],
       ["extra-arrachera", "Extra de arrachera para chilamolletes", 25, "", [], "Solo junto con chilamolletes"],
-      ["torta-milanesa", "Torta de milanesa", 70],
+      ["torta-milanesa", "Torta de milanesa de pollo", 70],
       ["quesibirria", "Quesibirria de res en tortilla de maíz", 40, "Precio por pieza", [["dorada", "blanda"]]],
       ["taco-birria", "Taco de birria de res", 28, "Precio por pieza", [["blando", "dorado"]]],
     ],
