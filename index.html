@@ -2,11 +2,10 @@
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pedidos Pimienta y Sal</title>
-<meta name="claude:search" content="Demo de un agente de IA que toma pedidos de restaurante por chat, con vistas de cliente, cocina y repartidor. Se pide en lenguaje natural, cocina marca los pedidos listos y el reparto se agrupa por puerta del hospital. El avance se guarda entre visitas. Simulador de WhatsApp, tablero de cocina y entregas en magenta, turquesa y amarillo.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap">
+<meta name="claude:search" content="Demo de un agente de IA que toma pedidos de restaurante por chat, con vistas de cliente, cocina y repartidor. Se pide en lenguaje natural, cocina marca los pedidos listos y el reparto se agrupa por puerta del hospital. El avance se guarda entre visitas. Simulador de WhatsApp, tablero de cocina y entregas en gris claro y negro, como el menú del restaurante.">
 <link rel="stylesheet" href="./estilos.css"></head>
 <body data-v="cliente">
-<header><div><h1>Pimienta y Sal</h1><p>Simulador: así funcionará en WhatsApp. Haz un pedido como cliente, acéptalo en cocina y entrégalo en reparto.</p></div></header>
+<header><div><img src="./logos/pimienta-y-sal.svg" alt=""><h1>Pimienta y Sal</h1><p>Simulador: así funcionará en WhatsApp. Haz un pedido como cliente, acéptalo en cocina y entrégalo en reparto.</p></div></header>
 <nav id="nav"></nav>
 <main inert>
 <section id="s-cliente"><div class="top"><h2>Cliente</h2><select id="quien" aria-label="Cliente"></select><select id="hora" aria-label="Hora de la prueba"><option value="abierto">Abierto (10:00)</option><option value="cerrado">Cerrado (18:00)</option><option value="real">Hora real</option></select><button id="otro">Nuevo cliente</button><button id="cero">Empezar de cero</button></div>
@@ -20,7 +19,7 @@
 import config from "./restaurantes/pimienta-y-sal.js";
 import { Restaurante, pesos } from "./nucleo/pedidos.js";
 import { esc, boton, vacio, TIPO, htmlCocina, ACCIONES_COCINA } from "./nucleo/vista-cocina.js";
-import { activarAudio, sonar, tiempos, repintar } from "./nucleo/tableta.js";
+import { activarAudio, sonar, tiempos, repintar, actualizarFicha, cerrarFicha, falla } from "./nucleo/tableta.js";
 import { instrucciones, historial, herramientas } from "./nucleo/agente.js";
 
 const $ = (id) => document.getElementById(id);
@@ -79,7 +78,7 @@ function pintarCocina() {
   $("ncocina").textContent = v.conteo;
   $("btab").textContent = tableta ? "Salir de tableta" : "Ver en tableta";
   document.body.classList.toggle("tab", tableta);
-  repintar($("cocina"), v.html);
+  repintar($("cocina"), v.html); actualizarFicha();
   // Suena cuando entra algo que cocina debe atender.
   if (conocidos && tableta && v.pendientes.some((x) => !conocidos.has(x))) { sonar(); $("cocina").scrollTop = 0; }
   conocidos = new Set(v.pendientes);
@@ -121,7 +120,7 @@ const acciones = {
 };
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-a]"); if (!b) return;
-  try { acciones[b.dataset.a](b.dataset.x, b); delete error[yo]; } catch (x) { error[yo] = x.message; }
+  try { acciones[b.dataset.a](b.dataset.x, b); delete error[yo]; if (b.dataset.a !== "rapida") cerrarFicha(); } catch (x) { error[yo] = x.message; falla(x.message); }
   pintar();
   if (b.dataset.a === "tableta") $("cocina").scrollTop = 0;
 });

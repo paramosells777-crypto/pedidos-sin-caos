@@ -325,12 +325,12 @@ test("cocina abre a toda hora o cierra, y se conserva al reiniciar", async () =>
   assert.throws(() => s.local.accion("horario", "otro"));
 });
 
-test("los adornos se sirven sin clave y con su tipo", async () => {
+test("el logo y las letras se sirven sin clave y con su tipo", async () => {
   const s = await montar();
-  for (const [f, tipo] of [["papel-picado.svg", /svg/], ["talavera.svg", /svg/], ["sancreek.woff2", /^font\/woff2$/]]) {
-    const x = await fetch(`${s.web}/adornos/${f}`); assert.equal(x.status, 200); assert.match(x.headers.get("content-type"), tipo);
+  for (const [f, tipo] of [["logo.svg", /svg/], ...["caladea", "caladea-negrita", "crimson-text", "gleis"].map((l) => [`letras/${l}.woff2`, /^font\/woff2$/])]) {
+    const x = await fetch(`${s.web}/${f}`); assert.equal(x.status, 200); assert.match(x.headers.get("content-type"), tipo);
   }
-  assert.equal((await fetch(`${s.web}/adornos/sancreek-LICENSE.txt`)).status, 404);
+  assert.equal((await fetch(`${s.web}/letras/LICENCIAS.txt`)).status, 404);
 });
 
 test("dice por qué no llegó un mensaje, también al repartidor", async () => {

@@ -7,6 +7,7 @@ const SALSA = ["salsa verde", "salsa roja"];
 export default {
   id: "pimienta-y-sal",
   nombre: "Pimienta y Sal",
+  logo: "logos/pimienta-y-sal.svg",
   prefijo: "P",
   zona: "Los Paraísos, León, Guanajuato",
   puntos: ["Puerta 51", "Puerta 48", "Puerta T1"], // tres puertas del mismo hospital

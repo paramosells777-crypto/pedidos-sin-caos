@@ -4,9 +4,10 @@ import { createHmac, createHash, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { firmaValida } from "./whatsapp.js";
 import { privacidad } from "./privacidad.js";
+import { esc } from "../nucleo/vista-cocina.js";
 
 const RAIZ = new URL("../", import.meta.url);
-const PUBLICOS = { "/estilos.css": "text/css", "/nucleo/tableta.js": "text/javascript", "/servidor/cocina.js": "text/javascript", "/adornos/papel-picado.svg": "image/svg+xml", "/adornos/talavera.svg": "image/svg+xml", "/adornos/sancreek.woff2": "font/woff2" };
+const PUBLICOS = { "/estilos.css": "text/css", "/nucleo/tableta.js": "text/javascript", "/servidor/cocina.js": "text/javascript", ...Object.fromEntries(["caladea", "caladea-negrita", "crimson-text", "gleis"].map((f) => [`/letras/${f}.woff2`, "font/woff2"])) };
 const iguales = (a, b) => timingSafeEqual(createHash("sha256").update(String(a)).digest(), createHash("sha256").update(String(b)).digest());
 const DIAS = 30;
 
@@ -31,7 +32,7 @@ export function crearWeb({ locales, local, secreto, verificacion, clave, segura 
     const url = new URL(q.url, "http://x"), ruta = url.pathname;
     const responder = (estado, cuerpo = "", tipo = "text/plain; charset=utf-8", extra = {}) => { s.writeHead(estado, { "content-type": tipo, "cache-control": "no-store", "x-content-type-options": "nosniff", ...extra }); s.end(cuerpo); };
     const html = (estado, cuerpo) => responder(estado, cuerpo, "text/html; charset=utf-8", { "content-security-policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'", "referrer-policy": "no-referrer" });
-    const pagina = async (archivo, estado = 200) => html(estado, await readFile(new URL(archivo, RAIZ)));
+    const pagina = async (archivo, estado = 200) => html(estado, (await readFile(new URL(archivo, RAIZ), "utf8")).replaceAll("{{nombre}}", esc(local.config.nombre)));
 
     if (ruta === "/salud") return responder(200, JSON.stringify(local.salud()), "application/json");
     if (ruta === "/webhook" && q.method === "GET") {
@@ -51,7 +52,8 @@ export function crearWeb({ locales, local, secreto, verificacion, clave, segura 
       return responder(200);
     }
     if (ruta === "/privacidad" || ruta === "/borrar-datos") return html(200, privacidad(local.config));
-    if (PUBLICOS[ruta] && q.method === "GET") return responder(200, await readFile(new URL("." + ruta, RAIZ)), PUBLICOS[ruta] + (ruta.endsWith(".woff2") ? "" : "; charset=utf-8"), ruta.startsWith("/adornos/") ? { "cache-control": "public, max-age=86400" } : {});
+    if (ruta === "/logo.svg") return responder(200, await readFile(new URL(local.config.logo, RAIZ)), "image/svg+xml", { "cache-control": "public, max-age=86400" });
+    if (PUBLICOS[ruta] && q.method === "GET") return responder(200, await readFile(new URL("." + ruta, RAIZ)), PUBLICOS[ruta] + (ruta.endsWith(".woff2") ? "" : "; charset=utf-8"), ruta.startsWith("/letras/") ? { "cache-control": "public, max-age=86400" } : {});
 
     if (ruta === "/entrar" && q.method === "POST") {
       fallos = fallos.filter((t) => Date.now() - t < 600e3);

@@ -30,37 +30,63 @@ export const ACCIONES_COCINA = {
   agotar: (r, x, si) => { r.agotar(x, Boolean(si)); },
 };
 
+// Un recuadro de la franja de arriba. `ficha`: qué abre su botón. `todo`: lo que se ve al abrirlo.
+export const aviso = (titulo, cuerpo) => `<div class="o av"><h3>${esc(titulo)}</h3>${cuerpo}</div>`;
+const tarjeta = (id, corto, botones, todo, clase = "") => `<div class="o ${clase}" data-ficha="${esc(id)}"><div>${corto}</div><div class="bot">${botones}<button data-ver="${esc(id)}">Ver</button></div><template>${todo}</template></div>`;
+
 // `avisos`: HTML que va antes de todo. `foto`: convierte un mensaje con foto en HTML.
+// Cada pedido se ve resumido para que quepan muchos; el botón Ver abre el resto (lo hace nucleo/tableta.js).
 export function htmlCocina(r, { avisos = "", foto = () => "" } = {}) {
   const P = (e) => r.estado.pedidos.filter((p) => p.estado === e);
   const personas = Object.entries(r.estado.chats).filter(([, c]) => c.humano), reclamos = r.estado.reclamos.filter((x) => x.estado === "abierto");
   const nuevos = P("por_aceptar"), depositos = P("por_verificar"), cocina = P("cocina"), listos = P("listo");
-  const ficha = (p, botones, extra = "") => `<div class="o"><div class="fila"><b>${esc(p.folio)} · ${esc(p.nombre)}${p.tipo ? " · " + TIPO[p.tipo] : ""}</b><span>${esc(r.lugar(p))}</span></div>${p.confirmado ? `<span class="hace" data-t="${Number(p.confirmado)}"></span>` : ""}<p>${esc(r.detalle(p))}</p>${extra}<div class="bot">${botones}</div></div>`;
+
+  const hace = (p) => (p.confirmado ? `<span class="hace" data-t="${Number(p.confirmado)}"></span>` : "");
+  const lineas = (p, precios) => p.tipo === "devolucion" ? `<p>${esc(r.detalle(p))}</p>` : `<ul class="lineas">${p.lineas.map((l) =>
+    `<li><b>${l.cantidad}</b><span>${esc(l.nombre)}${l.opciones.length ? ` <small>${esc(l.opciones.join(", "))}</small>` : ""}${l.notas ? `<em>${esc(l.notas)}</em>` : ""}</span>${precios && !p.tipo ? `<i>${pesos(l.precio * l.cantidad)}</i>` : ""}</li>`).join("")}</ul>`;
+  const cobro = (p) => {
+    const t = r.total(p);
+    if (p.tipo) return `<p>${p.tipo === "devolucion" ? "Se le regresa el dinero, no se cobra." : "Reposición sin costo."} Viene del pedido ${esc(p.de)}.</p>`;
+    return `<p class="total">Total ${pesos(t)}</p><p>${p.pago === "efectivo" ? `Efectivo. Paga con ${pesos(p.pagaCon)}, cambio ${pesos(p.pagaCon - t)}.` : "Transferencia."}</p>`;
+  };
+  // `extra` y `marcas` se ven en los dos lados. `mas`: botones que solo salen al abrir el pedido.
+  const ficha = (p, { botones = "", mas = "", extra = "", marcas = "", corto = true } = {}) => {
+    const de = `${esc(p.nombre)}${p.tipo ? ` · ${TIPO[p.tipo]}` : ""}`;
+    return tarjeta(p.folio,
+      `<div class="tit"><b>${esc(p.folio)}</b>${marcas}${hace(p)}</div><div class="quien"><b>${de}</b><span>${esc(r.lugar(p))}</span></div>${corto ? lineas(p) : ""}${extra}`, botones,
+      `<div class="tit"><h2>${esc(p.folio)}</h2>${marcas}${hace(p)}</div><p class="grande"><b>${de}</b>\n${esc(r.lugar(p))}</p>${lineas(p, true)}${cobro(p)}${extra}<p class="dim">${p.confirmado ? `Lo confirmó a las ${r.hora(p.confirmado)}. ` : ""}Tel. ${esc(verTel(p.tel))}</p>${botones || mas ? `<div class="bot">${botones}${mas}</div>` : ""}`, corto ? "" : "mini");
+  };
 
   const persona = ([t, c]) => {
-    const id = "h" + esc(t.replace(/\W/g, "")), nombre = r.cliente(t).nombre, m = c.mensajes.findLast((x) => x.de === "cliente");
-    return `<div class="o av"><b>${nombre ? esc(nombre) + " · " : ""}${esc(verTel(t))}</b><p>${esc(c.humano)}</p>${r.cliente(t).bloqueado ? `<p><b>No puede pedir:</b> tiene ${r.cliente(t).faltas} pedidos marcados como broma o no recogidos. Si confías en este cliente, toca “Permitirle pedir” y el agente le toma su pedido.</p>` : ""}<p class="dim">Último mensaje: ${esc(m?.texto)}</p>${m ? foto(m) : ""}<input id="${id}" style="width:100%" aria-label="Respuesta para ${esc(nombre ?? verTel(t))}" placeholder="Responder"><div class="bot chips">${RAPIDAS.map((x) => `<button data-a="rapida" data-i="${id}" data-x="${x}">${x}</button>`).join("")}</div><div class="bot"><button class="p" data-a="humano" data-i="${id}" data-x="${esc(t)}">Responder</button>${r.cliente(t).bloqueado ? boton("perdonar", "Permitirle pedir", t, "t") : boton("devolver", "Devolver al agente", t)}${boton("olvidar", "Borrar sus datos", t)}</div></div>`;
+    const id = "h" + esc(t.replace(/\W/g, "")), { nombre, bloqueado, faltas } = r.cliente(t), m = c.mensajes.findLast((x) => x.de === "cliente");
+    const quien = `<b>${nombre ? esc(nombre) + " · " : ""}${esc(verTel(t))}</b>`;
+    return tarjeta("h" + t, `<h3>Necesita a una persona</h3>${quien}<p class="dos">${esc(c.humano)}</p>`, "",
+      `<h2>Necesita a una persona</h2><p class="grande">${quien}</p><p>${esc(c.humano)}</p>${bloqueado ? `<p><b>No puede pedir:</b> tiene ${faltas} pedidos marcados como broma o no recogidos. Si confías en este cliente, toca “Permitirle pedir” y el agente le toma su pedido.</p>` : ""}<p class="dim">Último mensaje: ${esc(m?.texto)}</p>${m ? foto(m) : ""}<input id="${id}" style="width:100%" aria-label="Respuesta para ${esc(nombre ?? verTel(t))}" placeholder="Responder"><div class="bot chips">${RAPIDAS.map((x) => `<button data-a="rapida" data-i="${id}" data-x="${x}">${x}</button>`).join("")}</div><div class="bot"><button class="p" data-a="humano" data-i="${id}" data-x="${esc(t)}">Responder</button>${bloqueado ? boton("perdonar", "Permitirle pedir", t) : boton("devolver", "Devolver al agente", t)}${boton("olvidar", "Borrar sus datos", t)}</div>`, "av");
   };
-  const deposito = (p) => ficha(p, boton("deposito", "Ya vi el depósito", p.folio, "t"), `<p class="dim">${pesos(r.total(p))} · ${p.comprobante ? "Mandó comprobante" : "Aún sin comprobante"}</p>`);
-  const reclamo = (x) => `<div class="o av"><b>${esc(x.folio)} · ${esc(r.cliente(x.tel).nombre)}</b><p>${esc(PROBLEMAS[x.problema])}: ${esc(x.detalle)}</p><p class="dim">${x.lineas.map((l) => `${l.cantidad} × ${esc(l.nombre)}`).join(", ")} · ${pesos(x.importe)}. ${x.prefiere ? `Prefiere ${TIPO[x.prefiere].toLowerCase()}.` : ""}</p><div class="bot">${boton("reponer", "Reponer sin costo", x.folio, "p")}${boton("reembolsar", `Devolver ${pesos(x.importe)}`, x.folio, "t")}${boton("noprocede", "No procede", x.folio)}</div></div>`;
+  const deposito = (p) => ficha(p, { botones: boton("deposito", "Ya vi el depósito", p.folio, "p"), extra: `<p class="dim">${pesos(r.total(p))} · ${p.comprobante ? "Mandó comprobante" : "Aún sin comprobante"}</p>` });
+  const reclamo = (x) => {
+    const que = `${esc(PROBLEMAS[x.problema])}: ${esc(x.detalle)}`, quien = `<b>${esc(x.folio)} · ${esc(r.cliente(x.tel).nombre)}</b>`;
+    return tarjeta("q" + x.folio, `<h3>Problema con una entrega</h3>${quien}<p class="dos">${que}</p>`, "",
+      `<h2>Problema con una entrega</h2><p class="grande">${quien}</p><p>${que}</p><p class="dim">${x.lineas.map((l) => `${l.cantidad} × ${esc(l.nombre)}`).join(", ")} · ${pesos(x.importe)}. ${x.prefiere ? `Prefiere ${TIPO[x.prefiere].toLowerCase()}.` : ""}</p><div class="bot">${boton("reponer", "Reponer sin costo", x.folio, "p")}${boton("reembolsar", `Devolver ${pesos(x.importe)}`, x.folio, "p")}${boton("noprocede", "No procede", x.folio)}</div>`, "av");
+  };
   const nuevo = (p) => {
     const v = r.respuestaVerificacion(p);
-    return ficha(p,
-      boton("aceptar", "Aceptar", p.folio, "p") + (v === null ? boton("sigue", "Preguntar si sigue en pie", p.folio) : "") + boton("sinproducto", "Falta producto", p.folio) + boton("saturado", "Cocina llena", p.folio) + boton("broma", "Es broma", p.folio),
-      `<div>${r.alertas(p).map(et).join("")}</div><p class="dim">Total ${pesos(r.total(p))}, paga con ${pesos(p.pagaCon ?? r.total(p))}</p>` + (v === null ? "" : `<p>${v ? `Respondió: “${esc(v)}”` : "Esperando su respuesta…"}</p>`));
+    return ficha(p, { botones: boton("aceptar", "Aceptar", p.folio, "p"),
+      mas: (v === null ? boton("sigue", "Preguntar si sigue en pie", p.folio) : "") + boton("sinproducto", "Falta producto", p.folio) + boton("saturado", "Cocina llena", p.folio) + boton("broma", "Es broma", p.folio),
+      marcas: `<span>${r.alertas(p).map(et).join("")}</span>`, extra: (v === null ? "" : `<p>${v ? `Respondió: “${esc(v)}”` : "Esperando su respuesta…"}</p>`) });
   };
-  const grupo = (titulo, lista, fn) => (lista.length ? `<h3>${titulo}</h3>` + lista.map(fn).join("") : "");
-  const columna = (titulo, lista, fn, nada) => `<div><h3>${titulo}</h3>${lista.map(fn).join("") || vacio(nada)}</div>`;
+  const columna = (titulo, lista, fn, nada) => `<div class="col"><h3>${titulo} <span>${lista.length}</span></h3><div class="lista" data-rollo="${titulo}">${lista.map(fn).join("") || vacio(nada)}</div></div>`;
 
   const modo = { abierto: "Abierto a toda hora", cerrado: "Cerrado: no se toman pedidos" }[r.estado.apertura];
-  const urge = avisos + (modo ? `<h3>Horario</h3><div class="o av"><p><b>${modo}</b></p><div class="bot">${boton("horario", "Volver al horario normal")}</div></div>` : "") + grupo("Necesitan a una persona", personas, persona) + grupo("Revisar transferencia", depositos, deposito) + grupo("Problemas con entregas", reclamos, reclamo);
+  const urge = avisos + personas.map(persona).join("") + reclamos.map(reclamo).join("") + depositos.map(deposito).join("");
   return {
     conteo: `${nuevos.length} por aceptar, ${cocina.length} preparando`,
     // Cada cosa que espera a cocina. Si aparece una nueva, la tableta suena.
     pendientes: [...nuevos.map((p) => p.folio), ...personas.map(([t]) => "h" + t), ...reclamos.map((x) => "q" + x.folio)],
-    html: (urge ? `<div class="urge">${urge}</div>` : "") +
-      columna("Por aceptar", nuevos, nuevo, "No hay pedidos nuevos.") +
-      columna("Preparando", cocina, (p) => ficha(p, boton("listo", "Listo", p.folio, "p") + boton("cancelar", "Cancelar", p.folio)), "Nada en preparación.") +
-      columna("Listos para reparto", listos, (p) => ficha(p, ""), "Ninguno por ahora."),
+    html: (modo ? `<div class="modo"><b>${modo}</b>${boton("horario", "Volver al horario normal")}</div>` : "") +
+      (urge ? `<div class="urge" data-rollo="urge">${urge}</div>` : "") +
+      `<div class="cols">` + columna("Por aceptar", nuevos, nuevo, "No hay pedidos nuevos.") +
+      columna("Preparando", cocina, (p) => ficha(p, { botones: boton("listo", "Listo", p.folio, "p"), mas: boton("cancelar", "Cancelar pedido", p.folio) }), "Nada en preparación.") +
+      columna("Listos", listos, (p) => ficha(p, { corto: false }), "Ninguno por ahora.") + "</div>",
   };
 }

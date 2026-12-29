@@ -26,9 +26,9 @@ export class Restaurante {
     this.estado.perdones ??= {};
   }
 
-  hora() {
+  hora(cuando = this.ahora()) {
     const h = this.config.horario;
-    return new Intl.DateTimeFormat("es-MX", { timeZone: h.zonaHoraria, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(this.ahora());
+    return new Intl.DateTimeFormat("es-MX", { timeZone: h.zonaHoraria, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(cuando);
   }
   // Cocina puede abrir a toda hora o cerrar, sin importar el horario, hasta que lo regrese al normal.
   cambiarHorario(modo) {

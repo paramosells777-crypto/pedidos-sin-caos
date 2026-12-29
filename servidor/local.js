@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { Restaurante } from "../nucleo/pedidos.js";
-import { htmlCocina, ACCIONES_COCINA, boton, esc, verTel } from "../nucleo/vista-cocina.js";
+import { htmlCocina, ACCIONES_COCINA, aviso, boton, esc, verTel } from "../nucleo/vista-cocina.js";
 import { recibirDeRepartidor, avisarListos, hayRepartidor } from "./reparto.js";
 
 const RAIZ = new URL("../", import.meta.url);
@@ -213,11 +213,11 @@ export class Local {
     const estreno = !estado.vistos.length; // todavía nadie ha escrito
     if (!faltan.length && !estreno) return "";
     const liga = (ruta) => `<a href="${ruta}" target="_blank">${esc(origen + ruta)}</a>`;
-    return `<h3>Conexión</h3><div class="o av">${faltan.map((p) => `<p><b>Falta: ${esc(p.titulo)}</b>\n${esc(p.texto)}</p>`).join("")}` +
+    return aviso("Conexión", `${faltan.map((p) => `<p><b>Falta: ${esc(p.titulo)}</b>\n${esc(p.texto)}</p>`).join("")}` +
       (estreno && this.ajeno ? `<p><b>Falta: corregir el número</b>\nLlegó un mensaje, pero para el número con identificador ${esc(this.ajeno)}. Ponlo en Railway > Variables, en WHATSAPP_PHONE_ID.</p>` : "") +
       (estreno && origen ? `<p><b>Falta: el primer mensaje</b>\nEscribe “hola” por WhatsApp ${this.conexion.numero ? `al ${esc(this.conexion.numero)}` : "en el chat donde te llegó el mensaje de ejemplo de Meta"}. Si no te contesta en un minuto, falta publicar la app en Meta. Ahí te pide estas dos direcciones:</p><p>Política de privacidad:\n${liga("/privacidad")}</p><p>Eliminación de datos:\n${liga("/borrar-datos")}</p>` : "") +
       (listos.length ? `<p class="dim">Ya quedó: ${esc(listos.map((p) => p.titulo + (p.texto ? ` (${p.texto})` : "")).join(", "))}.</p>` : "") +
-      `<div class="bot">${this.revisando ? `<p class="dim">Revisando…</p>` : boton("revisar", "Revisar otra vez")}</div></div>`;
+      `<div class="bot">${this.revisando ? `<p class="dim">Revisando…</p>` : boton("revisar", "Revisar otra vez")}</div>`);
   }
 
   // ---------- Pantalla de cocina ----------
@@ -226,9 +226,9 @@ export class Local {
     for (const [tel, c] of [...Object.entries(r.estado.chats), ...Object.entries(r.estado.reparto)]) if (c.mensajes.some((m) => m.fallo && !m.enterado)) noLlegaron.push(tel);
     const motivo = (t) => MOTIVOS[this.#buzon(t).mensajes.findLast((m) => m.fallo && !m.enterado).codigo] ?? "No le llegó nuestro último mensaje. Llámale si tiene un pedido.";
     const sinReparto = !hayRepartidor(r, this.repartidores);
-    const avisos = this.#tarjetaConexion() + (sinReparto ? `<h3>Falta el repartidor</h3><div class="o av"><p>Todavía no inicia turno. Pídele que mande “hola” por WhatsApp al número del restaurante; si no, no le llegan los pedidos.</p></div>` : "") +
-      (noLlegaron.length ? "<h3>Mensajes sin entregar</h3>" + noLlegaron.map((t) => `<div class="o av"><b>${esc(r.estado.reparto[t] ? "Repartidor" : r.cliente(t).nombre ?? "")} ${esc(verTel(t))}</b><p>${esc(motivo(t))}</p><div class="bot">${boton("enterado", "Enterado", t)}</div></div>`).join("") : "");
-    const v = htmlCocina(r, { avisos, foto: (m) => (m.foto ? `<img src="/cocina/foto/${encodeURIComponent(m.foto)}" alt="Foto que mandó el cliente" style="max-width:100%;border-radius:8px">` : "") });
+    const avisos = this.#tarjetaConexion() + (sinReparto ? aviso("Falta el repartidor", "<p>Todavía no inicia turno. Pídele que mande “hola” por WhatsApp al número del restaurante; si no, no le llegan los pedidos.</p>") : "") +
+      noLlegaron.map((t) => aviso("Mensajes sin entregar", `<b>${esc(r.estado.reparto[t] ? "Repartidor" : r.cliente(t).nombre ?? "")} ${esc(verTel(t))}</b><p>${esc(motivo(t))}</p><div class="bot">${boton("enterado", "Enterado", t)}</div>`)).join("");
+    const v = htmlCocina(r, { avisos, foto: (m) => (m.foto ? `<img src="/cocina/foto/${encodeURIComponent(m.foto)}" alt="Foto que mandó el cliente" style="max-width:100%">` : "") });
     return { ...v, pendientes: [...v.pendientes, ...noLlegaron.map((t) => "n" + t)], agotados: r.estado.agotados, apertura: r.estado.apertura ?? "", registro: this.registro.toReversed() };
   }
   #pintar() {

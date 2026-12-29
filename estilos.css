@@ -1,65 +1,103 @@
-@font-face{font-family:Sancreek;src:url(adornos/sancreek.woff2) format("woff2");font-display:swap}
-:root{color-scheme:light dark;--bg:light-dark(#fff6dc,#1f1420);--card:light-dark(#fff,#2d1f2e);--ink:light-dark(#3a1f14,#fbeedd);--dim:light-dark(#755848,#cdb5ae);--line:light-dark(#ecd9ae,#4a3549);--rosa:#c9145a;--teal:light-dark(#007a75,#35c2ba);--tealbg:#007a75;--sol:#f9a825;--yo:light-dark(#d5f3ef,#0d4f4c)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* Los colores y las letras del menú de Pimienta y Sal: gris claro, negro y blanco. El rojo solo avisa de retrasos y problemas. */
+@font-face{font-family:Titulos;src:url(letras/crimson-text.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Letrero;src:url(letras/gleis.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:Texto;src:url(letras/caladea.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Texto;src:url(letras/caladea-negrita.woff2) format("woff2");font-weight:700;font-display:swap}
+:root{color-scheme:light;--bg:#e6e7e8;--card:#fff;--ink:#000;--dim:#4a4a4d;--line:#b4b6b9;--rojo:#b3201b}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Archivo,system-ui,sans-serif;display:flex;flex-direction:column;overflow-x:clip}
-header{background:var(--rosa);color:#fff;padding:12px 16px 0;flex:none}
-header>div{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;max-width:1400px;margin:auto}
-h1{font-size:38px;line-height:1.05;margin:0}
-header p{margin:0;flex:1 1 220px;font-size:14px}
-/* Papel picado colgando del encabezado, azulejo de talavera y letra de rótulo */
-header::after{content:"";display:block;height:34px;margin:12px -16px 0;background:var(--bg) url(adornos/papel-picado.svg) 50% 0/236px 34px repeat-x}
-.talavera{height:16px;flex:none;background:url(adornos/talavera.svg) 0 50%/16px 16px}
-h1,h2,body.tab #cocina h3{font-family:Sancreek,Archivo,system-ui,sans-serif;font-weight:400;letter-spacing:.01em}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.35 Texto,Cambria,Georgia,serif;display:flex;flex-direction:column;overflow-x:clip}
+h1,button,.hace,.et,nav{font-family:Letrero,Bahnschrift,"Arial Narrow",sans-serif;font-weight:600}
+h2,h3{font-family:Titulos,Garamond,Georgia,serif;font-weight:400;line-height:1.1}
+h1{font-size:30px;line-height:1;margin:0}h2{font-size:28px;margin:0}h3{font-size:21px;margin:18px 0 6px}h3:first-child{margin-top:0}
+b{font-weight:700}
+header{flex:none;padding:8px 16px;border-bottom:6px solid var(--ink)}
+header>div{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;max-width:1400px;margin:auto}
+header img{width:52px;height:52px;flex:none}
+header p{margin:0;flex:1 1 220px;font-size:15px}
 nav{display:none}
-main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr) minmax(0,1fr);gap:16px;padding:12px 16px 16px;max-width:1432px;width:100%;margin:auto}
-section{display:flex;flex-direction:column;min-height:0;background:var(--card);border-radius:14px;overflow:hidden;border:1px solid var(--line)}
-h2{font-size:24px;margin:0;line-height:1.1}
-.top{padding:12px 14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr) minmax(0,1fr);gap:16px;padding:16px;max-width:1432px;width:100%;margin:auto}
+section{display:flex;flex-direction:column;min-height:0;background:var(--card);overflow:hidden;border:2px solid var(--ink)}
+.top{padding:10px 14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-bottom:2px solid var(--ink)}
 .top h2{flex:1 0 auto}
 .roll{flex:1;min-height:0;overflow-y:auto;padding:14px}
-h3{font-size:16px;margin:18px 0 8px}h3:first-child{margin-top:0}
-button,select,input{font:inherit;color:inherit;border-radius:10px;min-height:44px;border:1px solid var(--line);background:var(--card)}
-button{padding:8px 14px;font-weight:600;cursor:pointer}
-select,input{padding:8px 10px}
-button.p{background:var(--rosa);border-color:var(--rosa);color:#fff}
-button.t{background:var(--tealbg);border-color:var(--tealbg);color:#fff}
-button:disabled{opacity:.5;cursor:default}
-:focus-visible{outline:3px solid var(--sol);outline-offset:2px}
-#s-cliente .top>*{flex:1 1 120px}#chat{display:flex;flex-direction:column;gap:8px;background:var(--bg)}
-.m{max-width:85%;padding:8px 12px;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--card);border:1px solid var(--line);align-self:flex-start}
-.m.cliente{align-self:flex-end;background:var(--yo);border-color:transparent}
-.m small{display:block;color:var(--dim);font-size:13px}
-.bot{display:flex;flex-wrap:wrap;gap:8px}
-#est:empty{display:none}#est{padding:10px 14px;border-bottom:1px solid var(--line);font-size:14px}
-.pasos{display:flex;gap:4px;margin-top:6px}.pasos span{flex:1;border-top:5px solid var(--line);padding-top:4px;font-size:13px;color:var(--dim)}.pasos .si{border-color:var(--rosa)}.pasos .hoy{color:var(--ink);font-weight:800}
-.foto{display:block;padding:0;border:0;background:none;margin-bottom:8px;width:100%}.foto img{display:block;width:100%;border-radius:10px;height:230px;object-fit:cover;object-position:top}
-dialog{border:0;border-radius:12px;padding:0;width:min(96vw,820px);max-height:94vh;overflow:auto;background:var(--card)}dialog img{display:block;width:100%}dialog form{position:sticky;bottom:0;background:var(--card)}dialog form button{flex:1}
-.hace{font-size:14px;color:var(--dim)}.hace.tarde{background:var(--rosa);color:#fff;border-radius:6px;padding:1px 8px;font-weight:700}
-body.tab nav,body.tab header p,body.tab #s-cliente,body.tab #s-reparto{display:none!important}
-body.tab main{grid-template-columns:minmax(0,1fr);max-width:none;padding:6px 10px 10px}body.tab #s-cocina{display:flex}
-body.tab #cocina{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 14px;align-content:start;font-size:18px}body.tab #cocina:has(.urge){grid-template-columns:repeat(4,minmax(0,1fr));font-size:16px}
-body.tab #cocina .o .bot button:not(.p){font-size:14px;padding:6px 10px}body.tab #cocina h3{font-size:25px;line-height:1.1;margin-top:0;padding-bottom:6px;border-bottom:4px solid var(--tono,var(--rosa))}
-body.tab #cocina>div:nth-last-child(2){--tono:var(--sol)}body.tab #cocina>div:last-child{--tono:var(--teal)}
-body.tab #cocina .o>.bot button.p{min-height:56px;font-size:20px;flex:1 1 100%}
-@media(max-width:999px){body.tab #cocina:has(.urge){grid-template-columns:repeat(3,minmax(0,1fr))}body.tab #cocina .urge{grid-column:1/-1}}
-@media(max-width:700px){body.tab #cocina,body.tab #cocina:has(.urge){grid-template-columns:minmax(0,1fr)}}
-.et{display:inline-block;background:var(--sol);color:#3a1f14;border-radius:6px;padding:1px 8px;font-size:14px;margin:4px 4px 0 0}
-.chips button{font-size:14px;font-weight:400}
-#sug{display:flex;gap:8px;overflow-x:auto;padding:8px 12px 0}#sug button{flex:none;font-size:14px;font-weight:400}
+button,select,input{font-size:17px;color:inherit;border-radius:0;min-height:44px;border:2px solid var(--ink);background:var(--card)}
+select,input{font-family:inherit;padding:6px 10px}
+button{padding:6px 14px;cursor:pointer;line-height:1.1}
+button.p,button.t{background:var(--ink);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.bot{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.dim{color:var(--dim);font-size:15px}
+.et{display:inline-block;border:1.5px solid var(--ink);padding:0 6px;font-size:14px;line-height:1.3;margin:0 4px 0 0}
+.hace{font-size:15px;white-space:nowrap}.hace.tarde{background:var(--rojo);color:#fff;padding:1px 7px}
+#err{padding:10px 14px;background:var(--rojo);color:#fff}#err:empty{display:none}#err button{color:var(--ink)}
+#corte{padding:10px 16px;background:var(--rojo);color:#fff;font-weight:700}
+
+/* Tarjetas de pedidos y avisos */
+.o{background:var(--card);border:2px solid var(--ink);padding:8px 10px}
+.o p{margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.av{border:3px solid var(--rojo)}.av h3{color:var(--rojo);margin-bottom:4px}
+.o .bot{flex-wrap:nowrap}.o .bot button{padding:6px 10px}.o .bot .p{flex:1}
+.tit{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px}.tit .hace{margin-left:auto}.tit>b{font:600 22px/1 Letrero,Bahnschrift,sans-serif}
+.quien{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px;margin:3px 0 6px;padding-bottom:6px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.lineas{list-style:none;margin:0;padding:0}
+.lineas li{display:flex;gap:8px;margin:0 0 5px;font-size:18px;line-height:1.2}
+.lineas li>b{flex:none;min-width:1.1em;font-family:Letrero,Bahnschrift,sans-serif;font-weight:600;font-size:20px;line-height:1.08}
+.lineas li>span{flex:1;overflow-wrap:anywhere}.lineas i{font-style:normal;flex:none}
+.lineas small{display:block;font-size:16px;color:var(--dim)}
+.lineas em{display:table;font-style:normal;font-weight:700;font-size:16px;background:var(--ink);color:#fff;padding:1px 7px;margin-top:2px}
+.av:has(>.bot>[data-ver]),.mini{display:flex;align-items:center;gap:10px}.o:is(.av,.mini)>div:first-child:not(:only-child){flex:1}.o:is(.av,.mini)>.bot{margin:0;flex:none}.mini .quien{border:0;margin:0;padding:0;display:block}.mini .quien span{display:block}.mini .hace{margin:0}
+.dos{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.modo{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;margin-bottom:10px}
+.urge{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}.urge>.o{flex:1 1 260px}
+.col{margin-bottom:18px}.col>h3{display:flex;justify-content:space-between;align-items:baseline;font-size:26px;margin:0 0 10px;padding-bottom:3px;border-bottom:5px solid var(--ink)}
+.lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--ancho,230px)),1fr));gap:10px;align-items:start}.lista.junta{grid-auto-rows:1px;row-gap:0}
+
+/* Ventanas */
+dialog{border:3px solid var(--ink);padding:0;width:min(96vw,620px);max-height:94dvh;overflow:auto;background:var(--card);color:var(--ink)}
+dialog::backdrop{background:#0009}
+#grande{width:min(96vw,820px)}#grande img{display:block;width:100%}
+dialog form{position:sticky;bottom:0;background:var(--card);border-top:2px solid var(--ink)}dialog form button{flex:1}
+#ficha>div,#opciones>:not(form){margin-left:18px;margin-right:18px}#ficha>div{padding:16px 0 18px}#opciones>h2{padding-top:16px}#opciones details{border:2px solid var(--ink);margin-top:18px;max-height:none}#opciones #agot{padding-bottom:16px}
+#ficha p{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}#ficha .lineas{margin:12px 0;border-top:1px solid var(--line);padding-top:10px}
+#ficha .bot{margin-top:14px}#ficha .bot .p{flex:1 1 100%;min-height:56px;font-size:21px}#ficha .chips button{font-size:15px;text-align:left}
+.grande{font-size:21px}.total{font-weight:700;font-size:21px}
+.falla{color:var(--rojo);font-weight:700}.falla:empty{display:none}
+#agot{columns:240px}label.k{display:flex;align-items:center;gap:10px;min-height:44px;break-inside:avoid}label.k input{width:24px;min-height:24px;flex:none;accent-color:var(--ink)}
+#registro p{margin:4px 0;overflow-wrap:anywhere}
 form{display:flex;gap:8px;padding:10px 12px}form input{flex:1}
-.o{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
-.o b{font-weight:800}.o p{margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere}
-.fila{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.bot{margin-top:8px}
-.dim{color:var(--dim);font-size:14px}
-.av{border-color:var(--rosa);border-width:2px}
-.g{border-radius:12px;overflow:hidden;border:1px solid var(--line);margin-bottom:14px}
-.g>div:first-child{background:var(--sol);color:#3a1f14;padding:10px 12px;font-weight:800;font-size:18px}
-.g>div:last-child{padding:12px}
-details{border-top:1px solid var(--line);padding:4px 14px;max-height:45%;overflow:auto}summary{padding:10px 0;cursor:pointer;font-weight:600}
-label.k{display:flex;align-items:center;gap:10px;min-height:44px}label.k input{width:22px;min-height:22px;accent-color:var(--rosa)}
-#err{padding:10px 14px;background:var(--sol);color:#3a1f14}#err:empty{display:none}
-@media(max-width:999px){#s-cliente h2{display:none}nav{display:flex;gap:6px;padding:10px 16px 0}nav button{flex:1;padding:8px 6px}nav button[aria-pressed=true]{background:var(--tealbg);color:#fff;border-color:var(--tealbg)}main{grid-template-columns:minmax(0,1fr);max-width:720px}section{display:none}body[data-v=cliente] #s-cliente,body[data-v=cocina] #s-cocina,body[data-v=reparto] #s-reparto{display:flex}}
-@media(max-height:600px){header{padding-top:8px}h1{font-size:30px}header::after{height:24px;margin-top:8px;background-size:167px 24px}.talavera{height:8px;background-size:16px 16px}.top{padding:6px 14px}}
+details{border-top:2px solid var(--ink);padding:4px 14px;max-height:45%;overflow:auto;flex:none}summary{padding:10px 0;cursor:pointer}
+
+/* Demo: cliente y reparto */
+#s-cliente .top>*{flex:1 1 120px}#chat{display:flex;flex-direction:column;gap:8px;background:var(--bg)}
+.m{max-width:85%;padding:8px 12px;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--card);border:1px solid var(--line);align-self:flex-start}
+.m.cliente{align-self:flex-end;background:#cfd1d4}
+.m small{display:block;color:var(--dim);font-size:14px}
+#est:empty{display:none}#est{padding:10px 14px;border-bottom:1px solid var(--line);font-size:15px}
+.pasos{display:flex;gap:4px;margin-top:6px}.pasos span{flex:1;border-top:5px solid var(--line);padding-top:4px;font-size:14px;color:var(--dim)}.pasos .si{border-color:var(--ink)}.pasos .hoy{color:var(--ink);font-weight:700}
+.foto{display:block;padding:0;border:0;background:none;margin-bottom:8px;width:100%}.foto img{display:block;width:100%;height:230px;object-fit:cover;object-position:top}
+#sug{display:flex;gap:8px;overflow-x:auto;padding:8px 12px 0}#sug button{flex:none;font-size:15px}
+#reparto .o{margin-bottom:10px}.fila{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.g{border:2px solid var(--ink);margin-bottom:14px}.g>div:first-child{background:var(--ink);color:#fff;padding:8px 12px;font-weight:700;font-size:19px}.g>div:last-child{padding:12px}
+
+/* Tableta de cocina: tres columnas fijas que se recorren cada una por su lado */
+body.tab nav,body.tab header p,body.tab #s-cliente,body.tab #s-reparto{display:none!important}
+body.tab header{padding:4px 14px}body.tab header img{width:46px;height:46px}body.tab header>div{max-width:none}body.tab header h1{flex:1 1 auto}
+body.tab main{grid-template-columns:minmax(0,1fr);max-width:none;padding:0}
+body.tab #s-cocina{display:flex;background:none;border:0}
+body.tab #cocina{padding:10px 14px 0;display:flex;flex-direction:column}
+body.tab .modo,body.tab .urge{flex:none}body.tab .modo{margin-bottom:6px}
+body.tab .cols{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.4fr) minmax(0,.76fr);gap:12px;--ancho:205px}
+body.tab .col{display:flex;flex-direction:column;min-height:0;margin:0}
+body.tab .lista{flex:1;min-height:0;overflow-y:auto;align-content:start;padding-bottom:14px}
+body.tab .urge{flex-wrap:nowrap;overflow:auto hidden;margin-bottom:10px;padding-bottom:2px}body.tab .urge>.o{flex:1 0 300px;max-height:32dvh;overflow-y:auto}
+@media(max-width:999px){#s-cliente h2{display:none}nav{display:flex;gap:6px;padding:10px 16px 0}nav button{flex:1;padding:8px 6px}nav button[aria-pressed=true]{background:var(--ink);color:#fff}
+main{grid-template-columns:minmax(0,1fr);max-width:720px}section{display:none}body[data-v=cliente] #s-cliente,body[data-v=cocina] #s-cocina,body[data-v=reparto] #s-reparto{display:flex}
+/* Tableta parada o pantalla partida: una sección debajo de otra */
+body.tab #cocina{display:block}body.tab .cols{display:block}body.tab .col{display:block;margin-bottom:18px}body.tab .lista{overflow:visible;padding:0}}
+@media(max-height:600px){header{padding:4px 14px}header img{width:38px;height:38px}h1{font-size:25px}.top{padding:6px 14px}}
+
+/* Entrar */
+.entrar main{display:block;flex:none;width:min(94vw,420px);margin:auto;padding:26px 28px 30px;background:var(--card);border:3px solid var(--ink);outline:1px solid var(--ink);outline-offset:-10px;text-align:center}
+.entrar img{width:150px}.entrar h1{font-size:40px;margin:6px 0 4px}.entrar form{display:block;padding:14px 0 0;text-align:left}.entrar label{display:block;margin-bottom:6px}.entrar input,.entrar form button{width:100%;min-height:52px}.entrar form button{margin-top:12px;font-size:20px}
