@@ -23,7 +23,7 @@ import { activarAudio, sonar, tiempos, repintar, actualizarFicha, cerrarFicha, f
 import { instrucciones, historial, herramientas } from "./nucleo/agente.js";
 
 const $ = (id) => document.getElementById(id);
-const SUG = ["Hola, buenos días", "Me das unos chilakiles verdes con uevo estreyado y 2 cafes de oya porfa", "Me das 2 tortas cubanas, una sin cebolla, y un agua de jamaica. Soy Ana, en la 48, pago con 500", "Quiero hablar con una persona"];
+const SUG = ["Hola, buenos días", "Me das unos chilakiles verdes con uevo estreyado y 2 cafes de oya porfa", "Me das 2 tortas de milanesa, una sin cebolla, y un agua del día de medio litro. Soy Ana, en la 48, pago con 500", "Quiero hablar con una persona"];
 const reloj = () => ({ abierto: new Date("2026-01-05T10:00:00-06:00"), cerrado: new Date("2026-01-05T18:00:00-06:00") })[$("hora").value] ?? new Date();
 let r, yo, tableta = false, conocidos = null, vista = "cliente", sample, error = {}, guardar = () => {};
 const ocupado = new Set();

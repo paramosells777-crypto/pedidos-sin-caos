@@ -4,7 +4,7 @@
 - `nucleo/pedidos.js`: reglas del pedido, sin IA.
 - `nucleo/agente.js`: instrucciones y herramientas de Claude.
 - `index.html`: demo con cliente, cocina y reparto. Usa Claude solo cuando se abre publicada en claude.ai.
-- `menus/`: imágenes y PDF del menú. Se generan con `node herramientas/generar-menu.mjs pimienta-y-sal`; hay que hacerlo cada vez que cambie el menú.
+- `menus/`: las imágenes del menú que recibe el cliente. Si cambia un precio, cámbialo en `restaurantes/` y también en la imagen.
 - `npm test`: pruebas de las reglas y del servidor.
 
 En la versión 2: transferencias y notas de voz.

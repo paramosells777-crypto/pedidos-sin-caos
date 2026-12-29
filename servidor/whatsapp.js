@@ -50,8 +50,9 @@ export class WhatsApp {
     const previa = this.subidas.get(ruta);
     if (previa && Date.now() - previa.hora < 20 * 864e5) return previa.id; // Meta las borra a los 30 días
     const f = new FormData();
-    f.set("messaging_product", "whatsapp"); f.set("type", "image/png");
-    f.set("file", new Blob([await readFile(ruta)], { type: "image/png" }), basename(ruta));
+    const type = ruta.endsWith(".png") ? "image/png" : "image/jpeg";
+    f.set("messaging_product", "whatsapp"); f.set("type", type);
+    f.set("file", new Blob([await readFile(ruta)], { type }), basename(ruta));
     const { id } = await this.pedir(`${this.telefonoId}/media`, { method: "POST", body: f });
     this.subidas.set(ruta, { id, hora: Date.now() });
     return id;

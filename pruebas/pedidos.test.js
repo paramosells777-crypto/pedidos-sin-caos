@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import cfg from "../restaurantes/pimienta-y-sal.js";
+import cfg from "./menu-prueba.js";
+import real from "../restaurantes/pimienta-y-sal.js";
 import { Restaurante } from "../nucleo/pedidos.js";
 import { herramientas, historial, instrucciones } from "../nucleo/agente.js";
 const T = "x", a = (h) => () => new Date(`2026-12-23T${h}:00-06:00`), nuevo = (c = cfg, h = "10:00") => new Restaurante(c, undefined, a(h));
@@ -144,10 +145,9 @@ test("reposición y devolución", () => {
   assert.equal(r.cliente(T).entregados.length, 1);
   [r, f] = caso(); r.estado.pedidos[0].entregadoEn -= 4 * 3600e3; assert.throws(() => r.reportar(T, q), /más de 3 horas/);
 });
-test("el menú en imagen existe y cubre todos los productos", async () => {
+test("el menú en imagen existe y se manda", async () => {
   const { existsSync } = await import("node:fs");
-  for (const f of [...cfg.menuImagenes, cfg.menuPdf]) assert.ok(existsSync(new URL("../" + f, import.meta.url)), f);
-  assert.deepEqual(cfg.paginasMenu.flatMap(([, c]) => c).sort(), Object.keys(cfg.menu).sort());
+  for (const f of [...real.menuImagenes, real.logo]) assert.ok(existsSync(new URL("../" + f, import.meta.url)), f);
   const r = nuevo(); r.recibir(T, "hola"); r.enviarMenu(T);
   assert.equal(r.chat(T).mensajes.at(-1).imagenes.length, 2); assert.match(historial(r, T)[1].content, /^\[Menú enviado/);
 });
@@ -160,4 +160,31 @@ test("horario: el agente recibe una sola instrucción, según lo que puso cocina
   assert.throws(() => pasar({ motivo: "Quiere pedir pero está cerrado" }), /abierto ahora/); assert.equal(r.chat(T).humano, null);
   pasar({ motivo: "Es alérgica a la nuez" }); assert.ok(r.chat(T).humano);
   r.cambiarHorario("cerrado"); assert.doesNotMatch(ve(), /lunes a sábado|ABIERTO/); assert.match(ve(), /no hay servicio/);
+});
+
+test("menú original: ids únicos, precios y opciones válidos", () => {
+  const lista = Object.values(real.menu).flat();
+  assert.equal(new Set(lista.map(([id]) => id)).size, lista.length);
+  for (const [id, nombre, precio, , ops = []] of lista) { assert.ok(nombre && precio > 0, id); for (const o of ops) assert.ok((o.varias ?? o).length > 1, id); }
+  for (const k of Object.keys(real.servicio)) assert.ok(real.menu[k], k);
+  assert.match(instrucciones(nuevo(real)), /## Desayunos \(solo de 8:30 a 12:30\)[\s\S]*suizos-pollo \| Chilaquiles suizos con pollo \| \$122/);
+});
+test("desayunos y comidas, cada quien a su hora", () => {
+  const r = nuevo(real, "08:29"), a = (h) => { r.ahora = () => new Date(`2026-12-23T${h}:00-06:00`); }, des = [{ id: "molletes", cantidad: 1 }], com = [{ id: "bolonesa", cantidad: 1 }];
+  assert.equal(r.abierto(), false); a("08:30"); assert.equal(r.abierto(), true);
+  r.recibir(T, "hola"); r.agregar(T, des); assert.throws(() => r.agregar(T, com), /solo se sirve de 12:30 a 16:00/);
+  assert.match(historial(r, T).at(-1).content, /no se sirve: Comidas de 12:30 a 16:00; Pastas/); r.enviarMenu(T); assert.match(ultimo(r), /no hay comidas de 12:30 a 16:00 ni pastas/);
+  r.datos(T, { nombre: "Ana", punto: "Puerta 48", paga_con: 100 });
+  a("12:40"); r.agregar("y", com); assert.throws(() => r.agregar(T, des), /8:30 a 12:30/); r.enviarResumen(T); // lo empezó a tiempo
+  a("12:45"); assert.throws(() => r.enviarResumen(T), /ya no se sirve/);
+  r.cambiarHorario("abierto"); r.agregar(T, [...des, ...com]); assert.doesNotMatch(instrucciones(r), /solo de/); assert.doesNotMatch(historial(r, T).at(-1).content, /no se sirve/);
+});
+test("dos guarniciones, y se pueden repetir", () => {
+  const r = nuevo(real, "13:00"), con = (...o) => r.agregar(T, [{ id: "arrachera", cantidad: 1, opciones: o }]).lineas.at(-1).opciones;
+  assert.throws(() => con("arroz blanco"), /se eligen 2/); assert.throws(() => con("arroz blanco", "verdura asada", "ensalada de la casa"), /se eligen 2/);
+  assert.deepEqual(con("Arroz blanco", "verdura asada"), ["arroz blanco", "verdura asada"]); assert.deepEqual(con("arroz blanco", "arroz blanco"), ["arroz blanco", "arroz blanco"]);
+});
+test("si cambia el menú, el carrito a medias se limpia", () => {
+  const r = nuevo(); lleno(r); const v = r.borrador(T).version, r2 = new Restaurante(real, JSON.parse(JSON.stringify(r.estado)), a("10:00"));
+  assert.equal(r2.borrador(T).lineas.length, 0); assert.ok(r2.borrador(T).version > v); assert.ok(r2.ver(T).falta.includes("productos"));
 });

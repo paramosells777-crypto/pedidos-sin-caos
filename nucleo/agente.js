@@ -4,8 +4,8 @@ import { pesos, PROBLEMAS } from "./pedidos.js";
 export function instrucciones(r) {
   const c = r.config;
   const menu = Object.entries(c.menu).map(([cat, lista]) =>
-    `## ${cat}\n` + lista.map(([id, nombre, precio, desc, ops, nota]) =>
-      `- ${id} | ${nombre} | ${pesos(precio)}${desc ? ` | ${desc}` : ""}${ops?.length ? ` | elegir: ${ops.map((o) => o.varias ? `una o varias de (${o.varias.join(" / ")})` : `(${o.join(" / ")})`).join(" y ")}` : ""}${nota ? ` | nota interna: ${nota}` : ""}`).join("\n")).join("\n\n");
+    `## ${cat}${r.servicio(cat) ? ` (solo de ${r.servicio(cat).join(" a ")})` : ""}\n` + lista.map(([id, nombre, precio, desc, ops, nota]) =>
+      `- ${id} | ${nombre} | ${pesos(precio)}${desc ? ` | ${desc}` : ""}${ops?.length ? ` | elegir: ${ops.map((o) => o.cuantas ? `${o.cuantas} de (${o.varias.join(" / ")}), se puede repetir` : o.varias ? `una o varias de (${o.varias.join(" / ")})` : `(${o.join(" / ")})`).join(" y ")}` : ""}${nota ? ` | nota interna: ${nota}` : ""}`).join("\n")).join("\n\n");
   // Una sola instrucción según el horario puesto: con dos que se contradicen, el agente decía "cerrado" estando abierto.
   const horario = {
     abierto: "Horario: ahora se atiende a cualquier hora, todos los días. Está ABIERTO: toma todos los pedidos.",
@@ -72,7 +72,7 @@ Carrito actual: ${JSON.stringify(r.ver(tel))}
 Pedidos en curso: ${j(activos)}
 Últimos pedidos entregados: ${j(previos)}
 Reportes de problemas: ${j(reportes)}
-${chat.atendido ? `Una persona ya atendió este asunto y te devolvió la conversación: ${chat.atendido}\n` : ""}Agotado hoy: ${agotados.join(", ") || "nada"}`;
+${chat.atendido ? `Una persona ya atendió este asunto y te devolvió la conversación: ${chat.atendido}\n` : ""}Agotado hoy: ${agotados.join(", ") || "nada"}${r.abierto() && r.fueraDeServicio().length ? `\nA esta hora no se sirve: ${r.fueraDeServicio().join("; ")}` : ""}`;
 }
 
 // Historial en formato de la API: empieza y termina con el cliente.

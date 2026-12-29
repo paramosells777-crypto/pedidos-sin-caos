@@ -7,7 +7,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
-import config from "../restaurantes/pimienta-y-sal.js";
+import config from "./menu-prueba.js";
 import { Almacen } from "../servidor/almacen.js";
 import { WhatsApp } from "../servidor/whatsapp.js";
 import { crearAgente } from "../servidor/claude.js";

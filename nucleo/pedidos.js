@@ -1,6 +1,8 @@
 // Reglas del pedido. Aquí NO hay IA: precios, totales, cambio y avisos los decide este código.
 // `estado` es JSON puro, para poder guardarlo en cualquier base de datos.
 const norm = (s) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+const minutos = (hhmm) => { const [h, m] = hhmm.split(":").map(Number); return h * 60 + m; };
+const MARGEN = 15; // minutos para terminar un pedido que se empezó antes de que cambiara el servicio
 export const pesos = (n) => "$" + Number(n).toLocaleString("es-MX");
 // Camino de un pedido. Ningún paso se puede saltar:
 // borrador → (por_verificar, si es transferencia) → por_aceptar → cocina → listo → en_camino → entregado
@@ -24,6 +26,8 @@ export class Restaurante {
     this.estado = estado ?? { folio: 100, linea: 0, pedidos: [], chats: {}, agotados: [] };
     this.estado.reclamos ??= [];
     this.estado.perdones ??= {};
+    // Si cambió el menú, un carrito a medias no se queda con productos que ya no existen.
+    for (const p of this.estado.pedidos) if (p.estado === "borrador" && p.lineas.some((l) => !this.productos.has(l.producto))) { p.lineas = p.lineas.filter((l) => this.productos.has(l.producto)); p.version++; }
   }
 
   hora(cuando = this.ahora()) {
@@ -37,11 +41,19 @@ export class Restaurante {
   }
   abierto() {
     if (this.estado.apertura) return this.estado.apertura === "abierto";
-    const h = parseInt(this.hora(), 10);
+    const ahora = minutos(this.hora());
     const dia = new Intl.DateTimeFormat("en-US", { timeZone: this.config.horario.zonaHoraria, weekday: "short" }).format(this.ahora());
-    return this.config.horario.dias.includes(["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(dia)) && h >= this.config.horario.abre && h < this.config.horario.cierra;
+    return this.config.horario.dias.includes(["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(dia)) && ahora >= minutos(this.config.horario.abre) && ahora < minutos(this.config.horario.cierra);
   }
-  horarioTexto() { return `de ${this.config.horario.diasTexto}, de ${this.config.horario.abre}:00 a ${this.config.horario.cierra}:00`; }
+  horarioTexto() { return `de ${this.config.horario.diasTexto}, de ${this.config.horario.abre} a ${this.config.horario.cierra}`; }
+  // Horas en que se sirve una categoría, o null si es todo el día. Con “Abierto a toda hora” se sirve todo.
+  servicio(categoria) { return this.estado.apertura === "abierto" ? null : this.config.servicio?.[categoria] ?? null; }
+  seSirve(categoria, margen = 0) {
+    const s = this.servicio(categoria), ahora = minutos(this.hora());
+    return !s || (ahora >= minutos(s[0]) && ahora < minutos(s[1]) + margen);
+  }
+  // Lo que ahora no se sirve, por ejemplo: "Desayunos de 8:30 a 12:30".
+  fueraDeServicio() { return Object.entries(this.config.servicio ?? {}).filter(([k]) => !this.seSirve(k)).map(([k, [a, b]]) => `${k} de ${a} a ${b}`); }
 
   // ---------- Conversaciones ----------
   chat(tel) {
@@ -56,7 +68,7 @@ export class Restaurante {
     this.chat(tel).mensajes.push({ de: "agente", texto, hora: Date.now(), ...extra });
   }
   enviarMenu(tel, nota) {
-    const texto = "Escríbeme qué se te antoja, con cantidades y cualquier detalle, y yo lo anoto.";
+    const texto = "Escríbeme qué se te antoja, con cantidades y cualquier detalle, y yo lo anoto." + (this.abierto() && this.fueraDeServicio().length ? ` A esta hora no hay ${this.fueraDeServicio().map((x) => x.toLowerCase()).join(" ni ")}.` : "");
     this.enviar(tel, nota ? `${String(nota).trim()}\n\n${texto}` : `¡Hola! Este es el menú de ${this.config.nombre}. ${texto}`, { imagenes: this.config.menuImagenes });
     return "Menú enviado en imagen.";
   }
@@ -157,7 +169,11 @@ export class Restaurante {
     const usadas = new Set(), resultado = [];
     for (const grupo of prod.opciones) {
       const lista = grupo.varias ?? grupo;
-      const hay = lista.filter((o) => dadas.includes(norm(o)));
+      let hay = lista.filter((o) => dadas.includes(norm(o)));
+      if (grupo.cuantas) { // se vale repetir: doble arroz
+        hay = dadas.map((d) => lista.find((o) => norm(o) === d)).filter(Boolean);
+        if (hay.length !== grupo.cuantas) throw new Error(`En "${prod.nombre}" se eligen ${grupo.cuantas}: ${lista.join(" / ")}. Pregúntale al cliente.`);
+      }
       hay.forEach((o) => usadas.add(norm(o)));
       if (!hay.length) throw new Error(`Falta elegir en "${prod.nombre}": ${lista.join(" / ")}. Pregúntale al cliente.`);
       if (hay.length > 1 && !grupo.varias) throw new Error(`En "${prod.nombre}" solo se elige una: ${lista.join(" / ")}. Si quiere de las dos, agrégalas como productos separados.`);
@@ -175,6 +191,7 @@ export class Restaurante {
       const prod = this.productos.get(it.id);
       if (!prod) throw new Error(`No existe el producto "${it.id}" en el menú.`);
       if (this.agotado(prod.id)) throw new Error(`"${prod.nombre}" está agotado hoy.`);
+      if (!this.seSirve(prod.categoria)) throw new Error(`"${prod.nombre}" solo se sirve de ${this.servicio(prod.categoria).join(" a ")}. Dile al cliente y ofrécele lo que sí hay ahora.`);
       return { producto: prod.id, nombre: prod.nombre, precio: prod.precio, cantidad: this.#cantidad(it.cantidad ?? 1),
                opciones: this.#opciones(prod, it.opciones), notas: String(it.notas ?? "").slice(0, 200) };
     });
@@ -255,6 +272,8 @@ export class Restaurante {
     if (falta.length) throw new Error("Todavía falta: " + falta.join(", "));
     const sin = p.lineas.find((l) => this.agotado(l.producto));
     if (sin) throw new Error(`"${sin.nombre}" se acaba de agotar. Hay que cambiarlo o quitarlo.`);
+    const tarde = p.lineas.find((l) => !this.seSirve(this.productos.get(l.producto).categoria, MARGEN));
+    if (tarde) throw new Error(`"${tarde.nombre}" ya no se sirve a esta hora. Hay que cambiarlo o quitarlo.`);
   }
   enviarResumen(tel, nota) {
     const p = this.borrador(tel);
