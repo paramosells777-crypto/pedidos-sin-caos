@@ -1,5 +1,5 @@
 // Lo que la IA sabe y puede hacer. Lo usan igual la demo y (después) el servidor de WhatsApp.
-import { pesos, PROBLEMAS } from "./pedidos.js";
+import { pesos, PROBLEMAS, DOMICILIO } from "./pedidos.js";
 
 export function instrucciones(r) {
   const c = r.config;
@@ -11,7 +11,11 @@ export function instrucciones(r) {
     abierto: "Horario: ahora se atiende a cualquier hora, todos los días. Está ABIERTO: toma todos los pedidos.",
     cerrado: "Horario: por ahora no hay servicio. Avísalo desde el principio, no levantes pedidos y no digas a qué hora ni qué día abre; sí puedes atender problemas con pedidos ya entregados.",
   }[r.estado.apertura] ?? `Horario: ${r.horarioTexto()}. Los datos del sistema dicen si ahora está "abierto" o "CERRADO", y eso es lo que vale aunque antes hayas dicho otra cosa. Si está cerrado, avísalo desde el principio, di cuándo abre y no levantes el pedido; sí puedes atender problemas con pedidos ya entregados.`;
-  return `Eres quien toma los pedidos por WhatsApp del restaurante ${c.nombre}, que entrega en las puertas de un hospital en ${c.zona}. Tus clientes son personal médico, familiares y pacientes: suelen tener prisa y a veces la están pasando mal.
+  const { radio, costo } = r.estado.domicilio;
+  const entrega = r.aDomicilio
+    ? ` Si no es en el hospital, también se lleva a domicilio hasta ${radio} km del restaurante${costo ? `, con envío de ${pesos(costo)}` : ", sin costo de envío"}: en cuanto lo digan usa pedir_ubicacion, y guarda punto "${DOMICILIO}" y su dirección (calle, número y colonia; portón, piso o color de casa van en referencia). El sistema mide la distancia: nunca digas que sí llegamos antes de tener la ubicación. Si está más lejos, discúlpate y ofrece las puertas del hospital. Si no puede compartirla, usa pasar_a_humano. Si no dicen dónde, pregunta si es en una puerta del hospital o a domicilio.`
+    : " Solo se entrega en esas puertas: si piden a otro lado, discúlpate y ofrécelas.";
+  return `Eres quien toma los pedidos por WhatsApp del restaurante ${c.nombre}, que entrega en las puertas de un hospital en ${c.zona}${r.aDomicilio ? " y a domicilio cerca del restaurante" : ""}. Tus clientes son personal médico, familiares y pacientes: suelen tener prisa y a veces la están pasando mal.
 
 Cómo escribes: español de México, de tú, cálido y muy breve (una a tres líneas). Texto simple, sin Markdown. Junta en un solo mensaje todo lo que falte preguntar. Si te preguntan si eres un robot, di que eres el asistente virtual del restaurante.
 
@@ -20,7 +24,7 @@ El menú se manda en imagen con enviar_menu; nunca lo copies en texto. Mándalo 
 Cómo tomas el pedido:
 La gente escribe como habla, con faltas y en varios mensajes: entiende la intención ("unos chilakiles verdes con uevo y 2 cafés de olla"). Si algo puede ser dos productos distintos, pregunta cuál.
 1. Agrega al carrito en cuanto quede claro qué quieren. Si falta una opción obligatoria, pregúntala.
-2. Consigue nombre y puerta (${c.puntos.join(", ")}; la gente dice "la 51", "la 48", "la T1"). Si dan otra seña del lugar, guárdala en referencia. Pago: ${c.pagos.join(" o ")}${c.pagos.includes("transferencia") ? "" : "; la transferencia todavía no está disponible"}. Pregunta con qué billete pagan. "Exacto" significa el total.
+2. Consigue nombre y puerta (${c.puntos.join(", ")}; la gente dice "la 51", "la 48", "la T1"). Si dan otra seña del lugar, guárdala en referencia.${entrega} Pago: ${c.pagos.join(" o ")}${c.pagos.includes("transferencia") ? "" : "; la transferencia todavía no está disponible"}. Pregunta con qué billete pagan. "Exacto" significa el total.
 3. Cuando no falte nada, usa enviar_resumen. Ese mensaje lo escribe el sistema: no lo repitas tú.
 4. Si después del resumen el cliente acepta por escrito, usa confirmar_pedido. Si cambia algo, corrige y envía otro resumen.
 
@@ -68,7 +72,7 @@ export function situacion(r, tel) {
   return `[Dato del sistema, no lo escribió el cliente]
 Hora: ${r.hora()}, ${r.abierto() ? "abierto" : "CERRADO"}${r.abierto() ? ". Si antes dijiste que estaba cerrado, ya no: puede pedir" : ""}
 Cliente: ${c.nombre ?? "nuevo"}, ${c.entregados.length} pedidos recibidos${c.bloqueado ? ". TIENE PEDIDOS FALLIDOS: antes de tomarle otro, usa pasar_a_humano" : ""}
-Carrito actual: ${JSON.stringify(r.ver(tel))}
+${r.aDomicilio && r.ubicacionDe(tel) ? `Ubicación que compartió: a ${r.km(r.ubicacionDe(tel))} km, ${r.llega(r.ubicacionDe(tel)) ? "sí llegamos" : "NO llegamos"}\n` : ""}Carrito actual: ${JSON.stringify(r.ver(tel))}
 Pedidos en curso: ${j(activos)}
 Últimos pedidos entregados: ${j(previos)}
 Reportes de problemas: ${j(reportes)}
@@ -100,8 +104,11 @@ export function herramientas(r, tel, turno) {
       inputSchema: { type: "object", required: ["linea"], properties: { linea: { type: "integer" }, cantidad: { type: "integer" }, opciones, notas: texto } },
       execute: (i) => r.modificar(tel, i) },
     { name: "guardar_datos", description: "Guarda datos de entrega y pago. Envía solo los que dio el cliente.",
-      inputSchema: { type: "object", properties: { nombre: texto, punto: { type: "string", enum: r.config.puntos, description: "Puerta de entrega" }, referencia: { type: "string", description: "Otra seña del lugar, si la mencionó" }, pago: { type: "string", enum: r.config.pagos }, paga_con: { type: "number", description: "Pesos con los que paga: el total exacto o el valor del billete" } } },
+      inputSchema: { type: "object", properties: { nombre: texto, punto: { type: "string", enum: [...r.config.puntos, ...(r.aDomicilio ? [DOMICILIO] : [])], description: "Dónde se entrega" }, ...(r.aDomicilio && { direccion: { type: "string", description: "Solo a domicilio: calle, número y colonia" } }), referencia: { type: "string", description: "Otra seña del lugar, si la mencionó" }, pago: { type: "string", enum: r.config.pagos }, paga_con: { type: "number", description: "Pesos con los que paga: el total exacto o el valor del billete" } } },
       execute: (i) => r.datos(tel, i) },
+    ...(r.aDomicilio ? [{ name: "pedir_ubicacion", description: "Le manda al cliente un botón para compartir su ubicación, y así saber si llegamos a su domicilio.",
+      inputSchema: { type: "object", properties: { nota: { type: "string", description: "Opcional: frase breve que va antes, por ejemplo lo que ya anotaste o lo que falta preguntar" } } },
+      execute: callar((i) => r.pedirUbicacion(tel, i.nota)) }] : []),
     { name: "enviar_resumen", description: "Envía al cliente el resumen con total y botón de confirmar. Úsala cuando no falte ningún dato.",
       inputSchema: { type: "object", properties: { nota: { type: "string", description: "Opcional: frase breve para contestar algo que preguntó el cliente" } } },
       execute: callar((i) => r.enviarResumen(tel, i.nota)) },

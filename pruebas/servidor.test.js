@@ -96,7 +96,7 @@ async function montar({ guion = () => ({ texto: "Hola" }), carpeta, meta = () =>
   const tocar = (from, id, title = "x") => avisar({ messages: [{ id: "in" + ++n, from, type: "interactive", interactive: { type: "button_reply", button_reply: { id, title } } }] });
   const a = (tel) => enviados.filter((m) => (m.to ?? m.recipient) === tel);
   const textoDe = (m) => m.text?.body ?? m.interactive?.body.text ?? m.image?.caption ?? "";
-  const botones = (tel) => a(tel).flatMap((m) => m.interactive?.action.buttons.map((b) => b.reply) ?? []);
+  const botones = (tel) => a(tel).flatMap((m) => m.interactive?.action.buttons?.map((b) => b.reply) ?? []);
   const espera = (tel, re) => hasta(() => a(tel).find((m) => re.test(textoDe(m))), `${tel} recibe ${re}`);
   return { local, web, carpeta, enviados, pedidosClaude, avisar, texto, tocar, a, botones, espera, textoDe };
 }
@@ -158,6 +158,26 @@ test("solo salen los pedidos que lleva el repartidor", async () => {
   s.local.accion("listo", "P-102"); await s.espera(R, /2 pedidos listos/);
   await s.tocar(REPA, uno.id);
   assert.deepEqual(s.local.r.estado.pedidos.map((p) => p.estado), ["en_camino", "listo"]);
+});
+
+test("pedido a domicilio: pide la ubicación, cocina lo ve y el repartidor recibe el mapa", async () => {
+  const s = await montar({ guion: (b) => {
+    const u = b.messages.at(-1).content, t = JSON.stringify(b.messages);
+    if (Array.isArray(u)) return { usar: [[/falta\W+\[\]/.test(JSON.stringify(u)) ? "enviar_resumen" : "pedir_ubicacion", {}]] };
+    return /Compartió su ubicación/.test(t) ? { usar: [["enviar_resumen", {}]] } : { usar: [PEDIDO[0], ["guardar_datos", { nombre: "Ana", direccion: "Roble 12, Los Paraísos", paga_con: 200 }]] };
+  } }), R = "524779999999";
+  s.local.accion("domicilio", "", { centro: { lat: 21.1, lng: -101.7 } }); s.local.accion("domicilio", "", { radio: 2 }); s.local.accion("domicilio", "", { costo: 20 });
+  assert.deepEqual(s.local.vista().domicilio, { centro: { lat: 21.1, lng: -101.7 }, radio: 2, costo: 20 });
+  assert.throws(() => s.local.accion("domicilio", "", { radio: 900 }), /no válida/);
+  await s.texto(ANA, "unos chilaquiles a mi casa, Roble 12"); const m = await s.espera(ANA, /comparte la ubicación/);
+  assert.equal(m.interactive.type, "location_request_message"); assert.equal(m.interactive.action.name, "send_location");
+  await s.avisar({ messages: [{ id: "loc1", from: ANA, type: "location", location: { latitude: 21.11, longitude: -101.7 } }] });
+  await s.espera(ANA, /Envío: \$20[\s\S]*Total: \$160/);
+  await s.tocar(ANA, s.botones(ANA)[0].id); await s.espera(ANA, /Recibí tu pedido P-101/);
+  assert.match(s.local.vista().html, /A domicilio[\s\S]*Roble 12/); assert.match(s.local.vista().html, /A 1\.1 km/);
+  s.local.accion("aceptar", "P-101"); s.local.accion("listo", "P-101");
+  await s.texto(REPA, "hola"); await s.espera(R, /Roble 12, Los Paraísos\nhttps:\/\/www\.google\.com\/maps\S+21\.11,-101\.7\n/);
+  await s.tocar(REPA, s.botones(R).find((b) => /^salir/.test(b.id)).id); await s.espera(ANA, /Va hacia Roble 12/); await s.espera(R, /Vas a Roble 12/);
 });
 
 test("el menú sale como imágenes y se sube una sola vez", async () => {

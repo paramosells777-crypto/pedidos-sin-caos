@@ -188,3 +188,26 @@ test("si cambia el menú, el carrito a medias se limpia", () => {
   const r = nuevo(); lleno(r); const v = r.borrador(T).version, r2 = new Restaurante(real, JSON.parse(JSON.stringify(r.estado)), a("10:00"));
   assert.equal(r2.borrador(T).lineas.length, 0); assert.ok(r2.borrador(T).version > v); assert.ok(r2.ver(T).falta.includes("productos"));
 });
+
+test("a domicilio: mide la distancia, cobra el envío y respeta el límite", () => {
+  const r = nuevo(real, "13:00"), h = () => Object.fromEntries(herramientas(r, T, {}).map((x) => [x.name, x])), en = (lat) => r.recibirUbicacion(T, { latitude: lat, longitude: -101.7 });
+  assert.ok(!h().pedir_ubicacion); assert.match(instrucciones(r), /Solo se entrega en esas puertas/); assert.throws(() => r.datos(T, { direccion: "Roble 12" }), /no válido/);
+  assert.throws(() => r.configurarDomicilio({ radio: 2 }), /marca dónde/); assert.throws(() => r.configurarDomicilio({ centro: { lat: 200, lng: 0 } }), /no válida/);
+  r.configurarDomicilio({ centro: { lat: 21.1, lng: -101.7 }, radio: 2, costo: 20 }); assert.match(instrucciones(r), /hasta 2 km del restaurante, con envío de \$20/);
+  h().pedir_ubicacion.execute({ nota: "Va una lasaña." }); assert.equal(r.chat(T).mensajes.at(-1).ubicacion, true);
+  r.agregar(T, [{ id: "lasana", cantidad: 1 }]); r.datos(T, { nombre: "Ana", direccion: "Roble 12, Los Paraísos", referencia: "portón azul", paga_con: 500 });
+  assert.throws(() => r.enviarResumen(T), /su ubicación/);
+  en(21.13); assert.match(r.chat(T).mensajes.at(-1).texto, /3\.3 km, no llegamos/); assert.throws(() => r.enviarResumen(T), /solo se llega a 2 km/);
+  en(21.11); assert.match(r.chat(T).mensajes.at(-1).texto, /1\.1 km, sí llegamos/); r.enviarResumen(T); assert.match(ultimo(r), /Envío: \$20[\s\S]*Total: \$205\nEntrega: Roble 12, Los Paraísos, portón azul/);
+  r.confirmar(T, r.borrador(T).version); const f = r.estado.pedidos[0].folio; r.aceptar(f); r.listo(f);
+  assert.deepEqual(r.porPunto("listo").filter((g) => g.pedidos.length).map((g) => g.punto), ["Domicilio " + f]);
+  assert.equal(r.salir("Puerta 48").length, 0); r.salir("Domicilio " + f); assert.match(ultimo(r), /Va hacia Roble 12/); r.yaCasi("Domicilio " + f); r.entregado(f);
+  r.olvidar(T); assert.doesNotMatch(JSON.stringify(r.estado.pedidos), /Roble|21\.11|portón/);
+});
+test("a domicilio: volver al hospital quita el envío, y la ubicación vieja no vale", () => {
+  const r = nuevo(real, "13:00"); r.configurarDomicilio({ centro: { lat: 21.1, lng: -101.7 }, radio: 2, costo: 20 });
+  r.recibirUbicacion(T, { latitude: 21.1, longitude: -101.7 }); r.agregar(T, [{ id: "lasana", cantidad: 1 }]);
+  assert.equal(r.datos(T, { punto: "Domicilio", direccion: "Roble 12" }).total, 205); assert.equal(r.datos(T, { punto: "Puerta 51" }).total, 185); assert.equal(r.borrador(T).direccion, null);
+  r.chat(T).ubicacion.hora -= 7 * 3600e3; assert.equal(r.datos(T, { punto: "Domicilio" }).ubicacion, null);
+  r.configurarDomicilio({ radio: 0 }); assert.throws(() => r.enviarResumen(T), /solo se lleva a las puertas/);
+});

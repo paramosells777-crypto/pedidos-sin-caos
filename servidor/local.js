@@ -84,6 +84,7 @@ export class Local {
           m.wa = await this.whatsapp.enviar(tel, {
             texto: m.texto,
             botones: m.botones?.map(([id, t]) => [m.version === undefined ? id : `${id}|${m.version}`, t]),
+            ubicacion: m.ubicacion,
             imagenes: m.imagenes?.map((x) => fileURLToPath(new URL(x, RAIZ))),
           }) ?? true;
           this.anotar("aceptados", "WhatsApp aceptó nuestra respuesta", tel);
@@ -145,6 +146,11 @@ export class Local {
       return;
     }
     if (["reaction", "sticker", "unsupported", "system"].includes(m.type)) { this.anotar("sin texto", `No se contesta porque es de tipo “${m.type}”`, tel); return; }
+    if (m.location) {
+      try { r.recibirUbicacion(tel, m.location); } catch (e) { this.anotar("ubicación rara", e.message, tel); return; }
+      if (!c.humano) this.#programar(tel);
+      return;
+    }
     const archivo = m.image ?? (m.document?.mime_type?.startsWith("image/") ? m.document : null);
     const texto = m.text?.body ?? m.button?.text ?? (archivo ? `[Mandó una foto]${archivo.caption ? " " + archivo.caption : ""}` : null);
     if (!texto) {
@@ -229,7 +235,7 @@ export class Local {
     const avisos = this.#tarjetaConexion() + (sinReparto ? aviso("Falta el repartidor", "<p>Todavía no inicia turno. Pídele que mande “hola” por WhatsApp al número del restaurante; si no, no le llegan los pedidos.</p>") : "") +
       noLlegaron.map((t) => aviso("Mensajes sin entregar", `<b>${esc(r.estado.reparto[t] ? "Repartidor" : r.cliente(t).nombre ?? "")} ${esc(verTel(t))}</b><p>${esc(motivo(t))}</p><div class="bot">${boton("enterado", "Enterado", t)}</div>`)).join("");
     const v = htmlCocina(r, { avisos, foto: (m) => (m.foto ? `<img src="/cocina/foto/${encodeURIComponent(m.foto)}" alt="Foto que mandó el cliente" style="max-width:100%">` : "") });
-    return { ...v, pendientes: [...v.pendientes, ...noLlegaron.map((t) => "n" + t)], agotados: r.estado.agotados, apertura: r.estado.apertura ?? "", registro: this.registro.toReversed() };
+    return { ...v, pendientes: [...v.pendientes, ...noLlegaron.map((t) => "n" + t)], agotados: r.estado.agotados, apertura: r.estado.apertura ?? "", domicilio: r.estado.domicilio, registro: this.registro.toReversed() };
   }
   #pintar() {
     if (!this.pantallas.size) return;

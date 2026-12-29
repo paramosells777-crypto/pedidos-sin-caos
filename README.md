@@ -32,6 +32,8 @@ El hosting debe estar siempre encendido, tener HTTPS y un disco que no se borre 
 
 Varios restaurantes pueden usar la misma app de Meta, cada uno con su servidor: el segundo solo desvía los mensajes de su propia cuenta de WhatsApp Business.
 
+Entregas a domicilio: empiezan apagadas. En la tableta, **Opciones → Entregas a domicilio**, se marca dónde está el restaurante y se elige la distancia máxima (en línea recta) y el costo de envío. El cliente comparte su ubicación con el botón de WhatsApp y el código mide la distancia; no usa ningún servicio de mapas.
+
 Antes de abrir a clientes reales: número propio con token permanente, y llenar `responsable` y `domicilio` en el archivo del restaurante. Un repartidor que oculte su número en WhatsApp no se reconoce como repartidor.
 
 Pendiente de probar con cuentas reales: Meta y Claude están simulados en `pruebas/servidor.test.js`.

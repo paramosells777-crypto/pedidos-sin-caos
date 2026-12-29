@@ -5,6 +5,10 @@
 <main><section id="s-cocina"><div class="roll" id="cocina"></div><div id="err"></div></section></main>
 <dialog id="opciones"><h2>Opciones</h2>
 <h3>Cambiar horario</h3><div class="bot" id="horario"><button data-a="horario" data-x="">Horario normal</button><button data-a="horario" data-x="abierto">Abierto a toda hora</button><button data-a="horario" data-x="cerrado">Cerrado</button></div>
+<h3>Entregas a domicilio</h3><div id="domicilio"><p id="dom-estado"></p>
+<div class="bot"><label>Hasta dónde <select id="dom-radio"><option value="0">No llevar a domicilio</option><option value="1">1 km</option><option value="1.5">1.5 km</option><option value="2">2 km</option><option value="3">3 km</option><option value="4">4 km</option><option value="5">5 km</option></select></label>
+<label>Costo de envío <select id="dom-costo"><option value="0">Gratis</option><option value="10">$10</option><option value="15">$15</option><option value="20">$20</option><option value="25">$25</option><option value="30">$30</option><option value="40">$40</option><option value="50">$50</option></select></label></div>
+<div class="bot"><button id="dom-aqui">Marcar dónde está el restaurante</button></div></div>
 <details><summary>Últimos mensajes</summary><div id="registro" class="dim"></div></details>
 <h3>Marcar productos agotados</h3><div id="agot"></div>
 <p class="falla" role="alert"></p>

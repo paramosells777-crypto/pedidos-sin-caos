@@ -3,6 +3,16 @@
 const norm = (s) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 const minutos = (hhmm) => { const [h, m] = hhmm.split(":").map(Number); return h * 60 + m; };
 const MARGEN = 15; // minutos para terminar un pedido que se empezó antes de que cambiara el servicio
+// Fuera del hospital: el pedido lleva dirección y ubicación, y cada uno es su propio viaje.
+export const DOMICILIO = "Domicilio";
+const UBICACION_VALE = 6 * 3600e3; // después de esto se le vuelve a pedir: puede estar en otro lado
+// Kilómetros en línea recta entre dos puntos del mapa.
+export function distancia(a, b) {
+  const rad = (g) => (g * Math.PI) / 180, h = Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lng - a.lng) / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(h));
+}
+const punto = ({ lat, lng }) => { if (![lat, lng].every(Number.isFinite) || Math.abs(lat) > 90 || Math.abs(lng) > 180) throw new Error("Ubicación no válida."); return { lat, lng }; };
+export const mapa = ({ lat, lng }) => `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
 export const pesos = (n) => "$" + Number(n).toLocaleString("es-MX");
 // Camino de un pedido. Ningún paso se puede saltar:
 // borrador → (por_verificar, si es transferencia) → por_aceptar → cocina → listo → en_camino → entregado
@@ -26,6 +36,7 @@ export class Restaurante {
     this.estado = estado ?? { folio: 100, linea: 0, pedidos: [], chats: {}, agotados: [] };
     this.estado.reclamos ??= [];
     this.estado.perdones ??= {};
+    this.estado.domicilio ??= { centro: null, radio: 0, costo: 0 }; // lo pone el restaurante desde la tableta
     // Si cambió el menú, un carrito a medias no se queda con productos que ya no existen.
     for (const p of this.estado.pedidos) if (p.estado === "borrador" && p.lineas.some((l) => !this.productos.has(l.producto))) { p.lineas = p.lineas.filter((l) => this.productos.has(l.producto)); p.version++; }
   }
@@ -54,6 +65,32 @@ export class Restaurante {
   }
   // Lo que ahora no se sirve, por ejemplo: "Desayunos de 8:30 a 12:30".
   fueraDeServicio() { return Object.entries(this.config.servicio ?? {}).filter(([k]) => !this.seSirve(k)).map(([k, [a, b]]) => `${k} de ${a} a ${b}`); }
+
+  // ---------- Entregas a domicilio ----------
+  get aDomicilio() { const { centro, radio } = this.estado.domicilio; return Boolean(centro && radio); }
+  configurarDomicilio({ centro, radio, costo } = {}) {
+    const d = { ...this.estado.domicilio };
+    if (centro !== undefined) d.centro = punto(centro ?? {});
+    if (radio !== undefined) { if (!(Number.isFinite(radio) && radio >= 0 && radio <= 20)) throw new Error("Distancia no válida."); d.radio = radio; }
+    if (costo !== undefined) { if (!(Number.isInteger(costo) && costo >= 0 && costo <= 500)) throw new Error("Costo no válido."); d.costo = costo; }
+    if (d.radio && !d.centro) throw new Error("Primero marca dónde está el restaurante.");
+    this.estado.domicilio = d;
+  }
+  // Distancia al restaurante, con un decimal.
+  km(u) { return Math.round(distancia(this.estado.domicilio.centro, u) * 10) / 10; }
+  llega(u) { return this.aDomicilio && distancia(this.estado.domicilio.centro, u) <= this.estado.domicilio.radio; }
+  pedirUbicacion(tel, nota) {
+    if (!this.aDomicilio) throw new Error("Por ahora solo se entrega en las puertas del hospital.");
+    this.enviar(tel, `${nota ? String(nota).trim().slice(0, 500) + "\n\n" : ""}Para ver si llegamos hasta allá, toca el botón y comparte la ubicación donde vas a recibir.`, { ubicacion: true });
+    return "Se le pidió su ubicación.";
+  }
+  recibirUbicacion(tel, { latitude, longitude, address }) {
+    const u = punto({ lat: Number(latitude), lng: Number(longitude) }), c = this.chat(tel), p = this.borrador(tel);
+    c.ubicacion = { ...u, hora: Date.now() };
+    if (p?.punto === DOMICILIO) { p.ubicacion = u; p.version++; }
+    this.recibir(tel, `[Compartió su ubicación${this.aDomicilio ? `: está a ${this.km(u)} km, ${this.llega(u) ? "sí llegamos" : `no llegamos, el límite es ${this.estado.domicilio.radio} km`}` : ""}${address ? `. Dirección según el mapa: ${String(address).slice(0, 150)}` : ""}]`);
+  }
+  ubicacionDe(tel) { const u = this.chat(tel).ubicacion; return u && Date.now() - u.hora < UBICACION_VALE ? { lat: u.lat, lng: u.lng } : null; }
 
   // ---------- Conversaciones ----------
   chat(tel) {
@@ -114,7 +151,7 @@ export class Restaurante {
     e.pedidos = e.pedidos.filter((p) => p.tel !== tel || p.estado !== "borrador");
     for (const x of [...e.pedidos, ...e.reclamos]) if (x.tel === tel) {
       x.tel = null;
-      for (const k of ["nombre", "referencia", "detalle"]) if (k in x) x[k] = null;
+      for (const k of ["nombre", "referencia", "detalle", "direccion", "ubicacion"]) if (k in x) x[k] = null;
       for (const l of x.lineas) l.notas = "";
     }
     e.ids = Object.fromEntries(Object.entries(e.ids ?? {}).filter(([, t]) => t !== tel));
@@ -151,7 +188,7 @@ export class Restaurante {
   }
   total(p) {
     if (p.tipo) return 0; // reposiciones y devoluciones no se cobran
-    return p.lineas.reduce((s, l) => s + l.precio * l.cantidad, 0) + (this.config.envio || 0);
+    return p.lineas.reduce((s, l) => s + l.precio * l.cantidad, 0) + (p.envio ?? this.config.envio ?? 0);
   }
   agotar(id, si) {
     if (!this.productos.has(id)) throw new Error("Ese producto no existe.");
@@ -214,11 +251,14 @@ export class Restaurante {
     p.version++;
     return this.ver(tel);
   }
-  datos(tel, { nombre, punto, referencia, pago, paga_con }) {
+  datos(tel, { nombre, punto, direccion, referencia, pago, paga_con }) {
     let e, forma, billete;
+    direccion = String(direccion ?? "").trim().slice(0, 160);
+    if (direccion && punto === undefined) punto = DOMICILIO;
     if (punto !== undefined) {
-      e = this.config.puntos.find((x) => norm(x) === norm(punto));
-      if (!e) throw new Error(`Punto de entrega no válido. Opciones: ${this.config.puntos.join(" / ")}.`);
+      const puntos = [...this.config.puntos, ...(this.aDomicilio ? [DOMICILIO] : [])];
+      e = puntos.find((x) => norm(x) === norm(punto));
+      if (!e) throw new Error(`Punto de entrega no válido. Opciones: ${puntos.join(" / ")}.`);
     }
     if (pago !== undefined) {
       forma = norm(pago);
@@ -230,7 +270,11 @@ export class Restaurante {
     }
     const p = this.#borradorONuevo(tel);
     if (nombre !== undefined) p.nombre = String(nombre).trim().slice(0, 60) || null;
-    if (e && e !== p.punto) { p.punto = e; p.referencia = null; }
+    if (e && e !== p.punto) {
+      p.punto = e; p.referencia = null; p.direccion = null; p.ubicacion = null;
+      p.envio = e === DOMICILIO ? this.estado.domicilio.costo : this.config.envio || 0;
+    }
+    if (p.punto === DOMICILIO) { if (direccion) p.direccion = direccion; p.ubicacion ??= this.ubicacionDe(tel); }
     if (referencia !== undefined) p.referencia = String(referencia).trim().slice(0, 80) || null;
     if (forma) { p.pago = forma; if (forma === "transferencia") p.pagaCon = null; }
     if (billete && p.pago !== "transferencia") p.pagaCon = billete;
@@ -241,7 +285,13 @@ export class Restaurante {
     const f = [];
     if (!p?.lineas.length) f.push("productos");
     if (!p?.nombre) f.push("nombre");
-    if (!p?.punto) f.push("en qué puerta se entrega");
+    if (!p?.punto) f.push(this.aDomicilio ? "dónde se entrega (puerta del hospital o a domicilio)" : "en qué puerta se entrega");
+    if (p?.punto === DOMICILIO) {
+      if (!this.aDomicilio) f.push("otra entrega: ahora solo se lleva a las puertas del hospital");
+      else if (!p.ubicacion) f.push("su ubicación (usa pedir_ubicacion)");
+      else if (!this.llega(p.ubicacion)) f.push(`otra entrega: está a ${this.km(p.ubicacion)} km y solo se llega a ${this.estado.domicilio.radio} km; puede recibir en una puerta del hospital`);
+      if (!p.direccion) f.push("calle, número y colonia");
+    }
     if (p && !p.pago) f.push("forma de pago");
     if (p?.pago === "efectivo" && p.lineas.length) {
       const [exacto, ...billetes] = this.pagosPosibles(this.total(p));
@@ -256,7 +306,7 @@ export class Restaurante {
     if (!p) return { carrito: "vacío", falta: this.faltantes(null) };
     return {
       lineas: p.lineas.map(({ linea, nombre, cantidad, opciones, notas, precio }) => ({ linea, nombre, cantidad, opciones, notas, importe: precio * cantidad })),
-      total: this.total(p), nombre: p.nombre, punto: p.punto, referencia: p.referencia, pago: p.pago, paga_con: p.pagaCon, falta: this.faltantes(p),
+      total: this.total(p), nombre: p.nombre, punto: p.punto, ...(p.punto === DOMICILIO && { direccion: p.direccion, envio: p.envio, ubicacion: p.ubicacion ? "recibida" : null }), referencia: p.referencia, pago: p.pago, paga_con: p.pagaCon, falta: this.faltantes(p),
       resumen_vigente: p.resumen?.version === p.version,
     };
   }
@@ -264,7 +314,7 @@ export class Restaurante {
     if (p.tipo === "devolucion") return `Entregar ${pesos(p.monto)} de devolución`;
     return p.lineas.map((l) => `${l.cantidad} × ${l.nombre}${l.opciones.length ? ` (${l.opciones.join(", ")})` : ""}${p.tipo ? "" : `: ${pesos(l.precio * l.cantidad)}`}${l.notas ? `\n   ↳ ${l.notas}` : ""}`).join("\n");
   }
-  lugar(p) { return p.punto + (p.referencia ? `, ${p.referencia}` : ""); }
+  lugar(p) { return (p.punto === DOMICILIO ? p.direccion ?? "tu domicilio" : p.punto) + (p.referencia ? `, ${p.referencia}` : ""); }
   #revisar(p) {
     if (p && this.cliente(p.tel).bloqueado) throw new Error("Este número tiene pedidos fallidos anteriores: una persona debe autorizarlo. Usa pasar_a_humano.");
     if (!this.abierto()) throw new Error(`El restaurante está cerrado. Atiende ${this.horarioTexto()}. No se pueden levantar pedidos ahora.`);
@@ -281,7 +331,7 @@ export class Restaurante {
     const t = this.total(p);
     p.resumen = { version: p.version, turno: this.chat(tel).turno };
     const pago = p.pago === "efectivo" ? `Efectivo, pagas con ${pesos(p.pagaCon)} (cambio ${pesos(p.pagaCon - t)})` : "Transferencia";
-    this.enviar(tel, `${nota ? String(nota).trim() + "\n\n" : ""}Este es tu pedido, ${p.nombre}:\n\n${this.detalle(p)}${this.config.envio ? `\nEnvío: ${pesos(this.config.envio)}` : ""}\n\nTotal: ${pesos(t)}\nEntrega: ${this.lugar(p)}\nPago: ${pago}\n\n¿Lo confirmas?`,
+    this.enviar(tel, `${nota ? String(nota).trim() + "\n\n" : ""}Este es tu pedido, ${p.nombre}:\n\n${this.detalle(p)}${p.envio ? `\nEnvío: ${pesos(p.envio)}` : ""}\n\nTotal: ${pesos(t)}\nEntrega: ${this.lugar(p)}\nPago: ${pago}\n\n¿Lo confirmas?`,
       { botones: [["confirmar", "Confirmar"], ["cambiar", "Cambiar algo"]], version: p.version });
     return "Resumen enviado.";
   }
@@ -372,19 +422,22 @@ export class Restaurante {
   }
   listo(folio) { this.#pedido(folio, "cocina").estado = "listo"; }
   porPunto(estado) {
-    return this.config.puntos.map((punto) => ({ punto, pedidos: this.estado.pedidos.filter((p) => p.punto === punto && p.estado === estado) }));
+    const van = this.estado.pedidos.filter((p) => p.estado === estado);
+    return [...new Set([...this.config.puntos, ...van.map((p) => this.viaje(p))])].map((punto) => ({ punto, pedidos: van.filter((p) => this.viaje(p) === punto) }));
   }
+  // Los de una puerta van juntos; cada domicilio va por su cuenta.
+  viaje(p) { return p.punto === DOMICILIO ? `${DOMICILIO} ${p.folio}` : p.punto; }
   // Con `folios`, solo esos pedidos: uno que quedó listo después no se marca por error.
   salir(punto, folios, repartidor = null) {
-    const van = this.estado.pedidos.filter((x) => x.punto === punto && x.estado === "listo" && (!folios || folios.includes(x.folio)));
+    const van = this.estado.pedidos.filter((x) => this.viaje(x) === punto && x.estado === "listo" && (!folios || folios.includes(x.folio)));
     for (const p of van) {
       p.estado = "en_camino"; p.avisado = false; p.repartidor = repartidor;
-      this.enviar(p.tel, `Tu pedido ${p.folio} ya salió del restaurante. Espera mi aviso para salir a ${this.lugar(p)}.`);
+      this.enviar(p.tel, `Tu pedido ${p.folio} ya salió del restaurante. ${p.punto === DOMICILIO ? `Va hacia ${this.lugar(p)} y te aviso cuando esté por llegar` : `Espera mi aviso para salir a ${this.lugar(p)}`}.`);
     }
     return van;
   }
   yaCasi(punto, folios) {
-    const van = this.estado.pedidos.filter((x) => x.punto === punto && x.estado === "en_camino" && !x.avisado && (!folios || folios.includes(x.folio)));
+    const van = this.estado.pedidos.filter((x) => this.viaje(x) === punto && x.estado === "en_camino" && !x.avisado && (!folios || folios.includes(x.folio)));
     for (const p of van) {
       p.avisado = true;
       this.enviar(p.tel, `¡Ve saliendo! El repartidor está por llegar a ${this.lugar(p)}.${p.tipo === "devolucion" ? ` Te lleva ${pesos(p.monto)}.` : p.tipo ? " Es tu reposición, sin costo." : p.pago === "efectivo" ? ` Son ${pesos(this.total(p))}.` : " Ya está pagado."}`);
@@ -440,7 +493,7 @@ export class Restaurante {
     q.estado = decision;
     if (decision === "rechazado") return this.enviar(q.tel, `El restaurante revisó tu reporte del pedido ${folio} y esta vez no procede. Si no estás de acuerdo, dímelo y te paso con una persona.`);
     const o = this.estado.pedidos.find((x) => x.folio === folio);
-    const n = { folio: `${this.config.prefijo}-${++this.estado.folio}`, tel: q.tel, tipo: decision, de: folio, confirmado: Date.now(), nombre: o.nombre, punto: o.punto, referencia: o.referencia,
+    const n = { folio: `${this.config.prefijo}-${++this.estado.folio}`, tel: q.tel, tipo: decision, de: folio, confirmado: Date.now(), nombre: o.nombre, punto: o.punto, referencia: o.referencia, direccion: o.direccion, ubicacion: o.ubicacion,
       pago: null, pagaCon: null, version: 1, resumen: null, lineas: [] };
     if (decision === "reposicion") {
       Object.assign(n, { estado: "cocina", lineas: q.lineas });

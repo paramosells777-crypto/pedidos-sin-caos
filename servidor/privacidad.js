@@ -10,16 +10,16 @@ export const privacidad = (c) => `<!DOCTYPE html><html lang="es"><head><meta cha
 <h3>Quién responde por tus datos</h3>
 <p>${esc(c.responsable ?? c.nombre)}, con domicilio en ${esc(c.domicilio ?? c.zona)}.</p>
 <h3>Qué datos guardamos</h3>
-<ul><li>Tu número de WhatsApp. Si lo tienes oculto, la clave que WhatsApp nos da en su lugar.</li><li>El nombre que nos das y la puerta o seña donde recibes.</li><li>Tus pedidos, con cuánto pagas y los problemas que nos reportas.</li><li>Los mensajes y fotos que nos mandas. Si nos cuentas de una alergia o una dieta, solo la usamos para preparar tu comida.</li></ul>
+<ul><li>Tu número de WhatsApp. Si lo tienes oculto, la clave que WhatsApp nos da en su lugar.</li><li>El nombre que nos das y la puerta o seña donde recibes.</li><li>Si pides a domicilio, tu dirección y la ubicación que nos compartes. Con ella medimos si llegamos hasta ahí.</li><li>Tus pedidos, con cuánto pagas y los problemas que nos reportas.</li><li>Los mensajes y fotos que nos mandas. Si nos cuentas de una alergia o una dieta, solo la usamos para preparar tu comida.</li></ul>
 <p>Los guardamos hasta que nos pidas borrarlos.</p>
 <h3>Para qué los usamos</h3>
 <ul><li>Tomar, preparar, entregar y cobrar tu pedido, y avisarte cómo va.</li><li>Resolver reclamos y devoluciones.</li><li>Reconocerte cuando vuelves a escribir y detectar pedidos falsos.</li></ul>
 <p>No los vendemos ni los usamos para mandarte publicidad.</p>
 <h3>Quién más los recibe</h3>
-<ul><li>WhatsApp (Meta), que lleva los mensajes.</li><li>Anthropic, la empresa del asistente de inteligencia artificial que lee la conversación para contestarte.</li><li>El servicio de internet donde funciona este sistema.</li><li>El repartidor, que ve tu nombre, la puerta y tu pedido.</li></ul>
+<ul><li>WhatsApp (Meta), que lleva los mensajes.</li><li>Anthropic, la empresa del asistente de inteligencia artificial que lee la conversación para contestarte.</li><li>El servicio de internet donde funciona este sistema.</li><li>El repartidor, que ve tu nombre, la puerta o tu dirección y ubicación, y tu pedido.</li></ul>
 <h3 id="borrar">Cómo borrar, ver o corregir tus datos</h3>
 <p>Escribe “quiero borrar mis datos” al mismo WhatsApp donde haces tus pedidos. Te contesta una persona del restaurante y te confirma por ahí. De la misma forma puedes pedir verlos, corregirlos o que dejemos de usarlos.</p>
-<p>Borramos tu número, tu nombre, tus señas y toda la conversación. De tus pedidos solo quedan los productos, los importes, la puerta y la hora, sin nada que diga que son tuyos. Si tienes un pedido en camino, lo hacemos en cuanto lo recibas.</p>
+<p>Borramos tu número, tu nombre, tus señas, tu dirección, tu ubicación y toda la conversación. De tus pedidos solo quedan los productos, los importes, la puerta (o que fue a domicilio) y la hora, sin nada que diga que son tuyos. Si tienes un pedido en camino, lo hacemos en cuanto lo recibas.</p>
 <h3>Cambios</h3>
 <p>Si este aviso cambia, lo publicamos en esta misma página.</p>
 </main></body></html>`;

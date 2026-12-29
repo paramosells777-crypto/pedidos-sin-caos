@@ -69,6 +69,8 @@ dialog form{position:sticky;bottom:0;background:var(--card);border-top:2px solid
 form{display:flex;gap:8px;padding:10px 12px}form input{flex:1}
 details{border-top:2px solid var(--ink);padding:4px 14px;max-height:45%;overflow:auto;flex:none}summary{padding:10px 0;cursor:pointer}
 
+a{color:inherit}#domicilio label{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-right:12px}
+
 /* Demo: cliente y reparto */
 #s-cliente .top>*{flex:1 1 120px}#chat{display:flex;flex-direction:column;gap:8px;background:var(--bg)}
 .m{max-width:85%;padding:8px 12px;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--card);border:1px solid var(--line);align-self:flex-start}

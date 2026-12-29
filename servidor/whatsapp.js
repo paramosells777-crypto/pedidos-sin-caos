@@ -57,8 +57,9 @@ export class WhatsApp {
     this.subidas.set(ruta, { id, hora: Date.now() });
     return id;
   }
-  // mensaje: { texto, botones?: [[id, título]], imagenes?: [ruta] }. Regresa el id del último envío.
-  async enviar(tel, { texto, botones = [], imagenes = [] }) {
+  // mensaje: { texto, botones?: [[id, título]], imagenes?: [ruta], ubicacion?: true para pedir la suya }. Regresa el id del último envío.
+  async enviar(tel, { texto, botones = [], imagenes = [], ubicacion }) {
+    if (ubicacion) return this.#mandar(tel, { type: "interactive", interactive: { type: "location_request_message", body: { text: texto.slice(0, 1024) }, action: { name: "send_location" } } });
     if (imagenes.length) {
       const ids = await Promise.all(imagenes.map((x) => this.#imagen(x)));
       const pie = texto.length <= LIMITE_PIE;

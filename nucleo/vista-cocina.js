@@ -1,5 +1,5 @@
 // Pantalla de cocina como texto HTML. La usan igual la demo y el servidor.
-import { pesos, PROBLEMAS } from "./pedidos.js";
+import { pesos, PROBLEMAS, DOMICILIO, mapa } from "./pedidos.js";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 export const boton = (a, t, x = "", c = "") => `<button data-a="${a}" data-x="${esc(x)}" class="${c}">${esc(t)}</button>`;
@@ -27,6 +27,7 @@ export const ACCIONES_COCINA = {
   olvidar: (r, x) => { r.olvidar(x); },
   humano: (r, x, texto) => { r.responderHumano(x, texto); },
   horario: (r, x) => { r.cambiarHorario(x); },
+  domicilio: (r, x, cambios) => { r.configurarDomicilio(cambios ?? {}); },
   agotar: (r, x, si) => { r.agotar(x, Boolean(si)); },
 };
 
@@ -47,14 +48,16 @@ export function htmlCocina(r, { avisos = "", foto = () => "" } = {}) {
   const cobro = (p) => {
     const t = r.total(p);
     if (p.tipo) return `<p>${p.tipo === "devolucion" ? "Se le regresa el dinero, no se cobra." : "Reposición sin costo."} Viene del pedido ${esc(p.de)}.</p>`;
-    return `<p class="total">Total ${pesos(t)}</p><p>${p.pago === "efectivo" ? `Efectivo. Paga con ${pesos(p.pagaCon)}, cambio ${pesos(p.pagaCon - t)}.` : "Transferencia."}</p>`;
+    return `${p.envio ? `<p>Envío ${pesos(p.envio)}</p>` : ""}<p class="total">Total ${pesos(t)}</p><p>${p.pago === "efectivo" ? `Efectivo. Paga con ${pesos(p.pagaCon)}, cambio ${pesos(p.pagaCon - t)}.` : "Transferencia."}</p>`;
   };
   // `extra` y `marcas` se ven en los dos lados. `mas`: botones que solo salen al abrir el pedido.
   const ficha = (p, { botones = "", mas = "", extra = "", marcas = "", corto = true } = {}) => {
+    if (p.punto === DOMICILIO) marcas = `<span>${et("A domicilio")}</span>` + marcas;
+    const donde = p.punto === DOMICILIO && p.ubicacion ? `${r.estado.domicilio.centro ? `A ${r.km(p.ubicacion)} km. ` : ""}<a href="${esc(mapa(p.ubicacion))}" target="_blank" rel="noopener">Ver en el mapa</a>` : "";
     const de = `${esc(p.nombre)}${p.tipo ? ` · ${TIPO[p.tipo]}` : ""}`;
     return tarjeta(p.folio,
       `<div class="tit"><b>${esc(p.folio)}</b>${marcas}${hace(p)}</div><div class="quien"><b>${de}</b><span>${esc(r.lugar(p))}</span></div>${corto ? lineas(p) : ""}${extra}`, botones,
-      `<div class="tit"><h2>${esc(p.folio)}</h2>${marcas}${hace(p)}</div><p class="grande"><b>${de}</b>\n${esc(r.lugar(p))}</p>${lineas(p, true)}${cobro(p)}${extra}<p class="dim">${p.confirmado ? `Lo confirmó a las ${r.hora(p.confirmado)}. ` : ""}Tel. ${esc(verTel(p.tel))}</p>${botones || mas ? `<div class="bot">${botones}${mas}</div>` : ""}`, corto ? "" : "mini");
+      `<div class="tit"><h2>${esc(p.folio)}</h2>${marcas}${hace(p)}</div><p class="grande"><b>${de}</b>\n${esc(r.lugar(p))}${donde && `\n${donde}`}</p>${lineas(p, true)}${cobro(p)}${extra}<p class="dim">${p.confirmado ? `Lo confirmó a las ${r.hora(p.confirmado)}. ` : ""}Tel. ${esc(verTel(p.tel))}</p>${botones || mas ? `<div class="bot">${botones}${mas}</div>` : ""}`, corto ? "" : "mini");
   };
 
   const persona = ([t, c]) => {

@@ -11,7 +11,16 @@ function pintar(v) {
   for (const c of $("agot").querySelectorAll("input")) c.checked = v.agotados.includes(c.value);
   for (const b of $("horario").children) b.disabled = b.dataset.x === v.apertura; // el que está puesto
   $("registro").replaceChildren(...(v.registro.length ? v.registro.map((x) => `${new Date(x.hora).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false })}  ${x.texto}${x.veces > 1 ? ` × ${x.veces}` : ""}`) : ["Todavía no llega ningún mensaje desde que se encendió el servidor."]).map((t) => Object.assign(document.createElement("p"), { textContent: t })));
+  pintarDomicilio(v.domicilio);
   tiempos(datos.minutosAlerta);
+}
+function pintarDomicilio({ centro, radio, costo }) {
+  if (![$("dom-radio"), $("dom-costo")].includes(document.activeElement)) { $("dom-radio").value = radio; $("dom-costo").value = costo; }
+  $("dom-radio").disabled = $("dom-costo").disabled = !centro;
+  // En la calle se recorre cerca de 30% más que en línea recta; en moto por la ciudad, unos 20 km/h.
+  $("dom-estado").textContent = !centro ? "Primero marca dónde está el restaurante. Hazlo parado ahí, con esta tableta o con un celular."
+    : radio ? `Se lleva hasta ${radio} km a la redonda. En moto son unos ${Math.round(radio * 3.9)} minutos de ida al punto más lejano. ` : "Por ahora solo se entrega en las puertas del hospital. ";
+  if (centro) $("dom-estado").append(Object.assign(document.createElement("a"), { href: `https://www.google.com/maps/search/?api=1&query=${centro.lat},${centro.lng}`, target: "_blank", rel: "noopener", textContent: "Ver en el mapa el punto marcado" }));
 }
 const error = (t) => { $("err").textContent = t; falla(t); }; // también dentro de las ventanas, que tapan la pantalla
 async function mandar(a, x, texto) {
@@ -36,6 +45,19 @@ document.addEventListener("click", async (e) => {
   else { b.disabled = false; if (i && $(i)) $(i).value = texto; }
 });
 $("agot").onchange = async (e) => { if (!(await mandar("agotar", e.target.value, e.target.checked))) e.target.checked = !e.target.checked; };
+
+const domicilio = (cambios) => mandar("domicilio", "", cambios);
+$("dom-radio").onchange = (e) => { e.target.blur(); domicilio({ radio: Number(e.target.value) }); };
+$("dom-costo").onchange = (e) => { e.target.blur(); domicilio({ costo: Number(e.target.value) }); };
+$("dom-aqui").onclick = (e) => {
+  if (!confirm("¿Estás ahorita en el restaurante? Desde este punto se van a medir las distancias.")) return;
+  const b = e.target; b.disabled = true; error("");
+  navigator.geolocation.getCurrentPosition(async ({ coords: c }) => {
+    if (c.accuracy > 200) error("La ubicación salió muy imprecisa. Inténtalo con un celular, cerca de la puerta.");
+    else await domicilio({ centro: { lat: c.latitude, lng: c.longitude } });
+    b.disabled = false;
+  }, (x) => { b.disabled = false; error(x.code === 1 ? "Falta el permiso de ubicación. Acéptalo cuando Chrome lo pregunte e inténtalo otra vez." : "No se pudo saber dónde estás. Prende la ubicación e inténtalo otra vez."); }, { enableHighAccuracy: true, timeout: 20000 });
+};
 
 // Iniciar turno: activa el sonido y evita que la tableta se apague.
 const despierta = () => navigator.wakeLock?.request("screen").catch(() => {});
