@@ -33,6 +33,7 @@ export class Local {
     this.cambio();
     this.revisar();
     if (this.conexion) setInterval(() => this.revisar(), 3600e3).unref();
+    setInterval(() => { if (this.#sinRespuesta().length) this.#pintar(); }, 30e3).unref();
   }
 
   // Recorrido de cada mensaje, para ver dónde se corta. Vive solo en memoria y nunca lleva lo que se escribió ni el teléfono completo.
@@ -124,7 +125,7 @@ export class Local {
       vistos.push(visto); hay = true;
       this.anotar(this.repartidores.includes(mismo(tel)) ? "recibidos del repartidor" : "recibidos de clientes", "Llegó un mensaje", tel);
       // El repartidor se guarda con el mismo formato que la configuración, mande como mande su número.
-      if (this.repartidores.includes(mismo(tel))) recibirDeRepartidor(this.r, mismo(tel), { boton: m.interactive?.button_reply?.id });
+      if (this.repartidores.includes(mismo(tel))) recibirDeRepartidor(this.r, mismo(tel), { boton: m.interactive?.button_reply?.id, texto: m.text?.body?.trim(), ubicacion: m.location, cita: m.context?.id, tipo: m.type });
       else this.#deCliente(tel, m);
     }
     if (hay) this.cambio();
@@ -141,6 +142,7 @@ export class Local {
     const b = m.interactive?.button_reply;
     if (b) {
       const [id, version] = b.id.split("|");
+      if (["voy", "loveo", "nolove"].includes(id)) { if (r.botonDeEntrega(tel, id, version)) this.#programar(tel); return; }
       if (id !== "confirmar" && id !== "cambiar") return;
       if (r.tocarBoton(tel, id, Number(version))) this.#programar(tel);
       return;
@@ -227,15 +229,18 @@ export class Local {
   }
 
   // ---------- Pantalla de cocina ----------
+  // Cocina solo se entera si el repartidor deja a un cliente esperando.
+  #sinRespuesta() { return this.r.estado.pedidos.filter((p) => p.estado === "en_camino" && p.charla?.espera && Date.now() - p.charla.espera > SIN_RESPUESTA); }
   vista() {
-    const { r } = this, noLlegaron = [];
+    const { r } = this, noLlegaron = [], callado = this.#sinRespuesta();
     for (const [tel, c] of [...Object.entries(r.estado.chats), ...Object.entries(r.estado.reparto)]) if (c.mensajes.some((m) => m.fallo && !m.enterado)) noLlegaron.push(tel);
     const motivo = (t) => MOTIVOS[this.#buzon(t).mensajes.findLast((m) => m.fallo && !m.enterado).codigo] ?? "No le llegó nuestro último mensaje. Llámale si tiene un pedido.";
     const sinReparto = !hayRepartidor(r, this.repartidores);
     const avisos = this.#tarjetaConexion() + (sinReparto ? aviso("Falta el repartidor", "<p>Todavía no inicia turno. Pídele que mande “hola” por WhatsApp al número del restaurante; si no, no le llegan los pedidos.</p>") : "") +
+      callado.map((p) => aviso("El repartidor no contesta", `<b>${esc(p.folio)} · ${esc(p.nombre)}</b><p>El cliente lo busca en ${esc(r.lugar(p))}. Llámale al repartidor.</p>`)).join("") +
       noLlegaron.map((t) => aviso("Mensajes sin entregar", `<b>${esc(r.estado.reparto[t] ? "Repartidor" : r.cliente(t).nombre ?? "")} ${esc(verTel(t))}</b><p>${esc(motivo(t))}</p><div class="bot">${boton("enterado", "Enterado", t)}</div>`)).join("");
     const v = htmlCocina(r, { avisos, foto: (m) => (m.foto ? `<img src="/cocina/foto/${encodeURIComponent(m.foto)}" alt="Foto que mandó el cliente" style="max-width:100%">` : "") });
-    return { ...v, pendientes: [...v.pendientes, ...noLlegaron.map((t) => "n" + t)], agotados: r.estado.agotados, apertura: r.estado.apertura ?? "", domicilio: r.estado.domicilio, registro: this.registro.toReversed() };
+    return { ...v, pendientes: [...v.pendientes, ...noLlegaron.map((t) => "n" + t), ...callado.map((p) => "r" + p.folio)], agotados: r.estado.agotados, apertura: r.estado.apertura ?? "", domicilio: r.estado.domicilio, registro: this.registro.toReversed() };
   }
   #pintar() {
     if (!this.pantallas.size) return;
@@ -255,4 +260,5 @@ export class Local {
     this.cambio();
   }
 }
+const SIN_RESPUESTA = 3 * 60e3;
 const pendiente = (m) => m.de !== "cliente" && !m.wa && !m.fallo;

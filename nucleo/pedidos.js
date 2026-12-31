@@ -149,6 +149,9 @@ export class Restaurante {
     const e = this.estado;
     if (this.activos(tel).length || e.reclamos.some((x) => x.tel === tel && x.estado === "abierto")) throw new Error("Tiene un pedido o un reporte sin terminar. Termínalo y después borra sus datos.");
     e.pedidos = e.pedidos.filter((p) => p.tel !== tel || p.estado !== "borrador");
+    // También lo que se le mandó de él al repartidor, que ya le llegó.
+    const suyos = new Set(e.pedidos.filter((p) => p.tel === tel).map((p) => p.folio));
+    for (const c of Object.values(e.reparto ?? {})) c.mensajes = c.mensajes.filter((m) => !m.wa || !(m.texto.match(/[\w]+-\d+/g) ?? []).some((f) => suyos.has(f)));
     for (const x of [...e.pedidos, ...e.reclamos]) if (x.tel === tel) {
       x.tel = null;
       for (const k of ["nombre", "referencia", "detalle", "direccion", "ubicacion"]) if (k in x) x[k] = null;
@@ -440,10 +443,11 @@ export class Restaurante {
     const van = this.estado.pedidos.filter((x) => this.viaje(x) === punto && x.estado === "en_camino" && !x.avisado && (!folios || folios.includes(x.folio)));
     for (const p of van) {
       p.avisado = true;
-      this.enviar(p.tel, `¡Ve saliendo! El repartidor está por llegar a ${this.lugar(p)}.${p.tipo === "devolucion" ? ` Te lleva ${pesos(p.monto)}.` : p.tipo ? " Es tu reposición, sin costo." : p.pago === "efectivo" ? ` Son ${pesos(this.total(p))}.` : " Ya está pagado."}`);
+      this.enviar(p.tel, `¡Ve saliendo! El repartidor está por llegar a ${this.lugar(p)}.${p.tipo === "devolucion" ? ` Te lleva ${pesos(p.monto)}.` : p.tipo ? " Es tu reposición, sin costo." : p.pago === "efectivo" ? ` Son ${pesos(this.total(p))}.` : " Ya está pagado."}`, this.#botonesEntrega(p));
     }
     return van;
   }
+  #botonesEntrega(p) { return p.repartidor ? { botones: [[`voy|${p.folio}`, "Ya voy"], [`nolove|${p.folio}`, "No lo veo"]] } : {}; }
   #enPuerta(folio) {
     const p = this.#pedido(folio, "en_camino");
     if (!p.avisado) throw new Error("Primero avisa que ya casi llegas.");
@@ -452,7 +456,7 @@ export class Restaurante {
   noSale(folio) {
     const p = this.#enPuerta(folio);
     p.buscado = true;
-    this.enviar(p.tel, `El repartidor ya está en ${this.lugar(p)} con tu pedido ${p.folio} y no te encuentra. ¿Vienes en camino?`);
+    this.enviar(p.tel, `El repartidor ya está en ${this.lugar(p)} con tu pedido ${p.folio} y no te encuentra. ¿Vienes en camino?`, this.#botonesEntrega(p));
   }
   noRecogido(folio) {
     const p = this.#enPuerta(folio);
@@ -465,6 +469,43 @@ export class Restaurante {
     p.estado = "entregado"; p.entregadoEn = Date.now();
     if (p.tipo === "devolucion") return this.enviar(p.tel, `Listo, ya tienes tu devolución de ${pesos(p.monto)}. Una disculpa de nuevo.`);
     this.enviar(p.tel, `Pedido ${p.folio} entregado. ¡Buen provecho!`);
+  }
+
+  // ---------- El cliente y el repartidor se hablan por medio del número del restaurante ----------
+  // `charla.espera`: desde cuándo el repartidor debe una respuesta.
+  enCamino(tel, folio) {
+    const ps = this.estado.pedidos.filter((p) => p.tel === tel && p.estado === "en_camino" && p.repartidor);
+    return folio ? ps.find((p) => p.folio === folio) : ps.at(-1);
+  }
+  #alRepartidor(p, texto, botones) {
+    this.estado.reparto[p.repartidor].mensajes.push({ de: "sistema", texto, hora: Date.now(), folio: p.folio, ...(botones && { botones }) });
+  }
+  // Sin mensaje es el botón "No lo veo".
+  preguntarAlRepartidor(tel, mensaje, folio) {
+    const p = this.enCamino(tel, folio) ?? this.enCamino(tel), ahora = Date.now();
+    if (!p) throw new Error("No tiene un pedido en camino con el repartidor. Mira sus pedidos en curso.");
+    const dice = String(mensaje ?? "").trim().slice(0, 500), insiste = !dice && p.charla?.espera && ahora - p.charla.hora < 60e3;
+    if (!insiste) {
+      p.charla = { hora: ahora, espera: p.charla?.espera ?? ahora };
+      this.#alRepartidor(p, `${p.folio} · ${p.nombre} ${dice ? `te escribe: “${dice}”` : `no te ve en ${this.lugar(p)}. ¿Dónde estás?`}\n\nContéstale aquí con un mensaje o con tu ubicación y se lo paso.`, [[`aqui|${p.folio}`, "Ya estoy ahí"], [`llegando|${p.folio}`, "Voy llegando"]]);
+    }
+    this.enviar(tel, insiste ? "Ya le pregunté al repartidor. En cuanto me conteste, te digo." : "Ya le avisé al repartidor. En cuanto me conteste, te paso su respuesta.");
+    return "El mensaje ya le llegó al repartidor.";
+  }
+  contestarAlCliente(p, texto) {
+    p.charla = { hora: Date.now(), espera: null };
+    this.enviar(p.tel, `${texto}\n\n¿Ya lo ves?`, { botones: [[`loveo|${p.folio}`, "Ya lo vi"], [`nolove|${p.folio}`, "No lo veo"]] });
+  }
+  // Regresa true si el botón ya no aplica y debe contestar el agente.
+  botonDeEntrega(tel, id, folio) {
+    const texto = { voy: "Ya voy", loveo: "Ya lo vi", nolove: "No lo veo" }[id], p = this.enCamino(tel, folio);
+    this.recibir(tel, texto);
+    if (!p) return true;
+    if (id === "nolove") { this.preguntarAlRepartidor(tel, "", folio); return false; }
+    if (id === "loveo") p.charla = null;
+    this.#alRepartidor(p, `${p.folio} · ${p.nombre} ${id === "loveo" ? "ya te vio." : "ya va para allá."}`);
+    this.enviar(tel, id === "loveo" ? "¡Qué bueno! Ya le avisé." : "Perfecto, ya le avisé al repartidor. Si no lo ves, dímelo.");
+    return false;
   }
 
   // ---------- Reclamos: el agente los registra, una persona decide ----------

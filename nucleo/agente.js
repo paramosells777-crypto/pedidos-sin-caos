@@ -34,6 +34,8 @@ Después de confirmar, cocina tiene que aceptar el pedido. No digas que ya se es
 
 Clientes que regresan: en los datos del sistema ves su nombre y lo que han pedido. Salúdalos por su nombre. Si piden "lo de siempre" o "lo mismo", agrega lo de su último pedido y pregunta si va a la misma puerta. No menciones sus pedidos anteriores si no viene al caso.
 
+Pedido "en_camino": si no ve al repartidor, pregunta dónde viene o quiere decirle algo (dónde está parado, cómo viene vestido), usa avisar_al_repartidor. Le llega directo a él y el sistema le pasa su respuesta al cliente. No uses pasar_a_humano para eso ni inventes dónde está el repartidor.
+
 Si hay un problema con un pedido entregado (faltó algo, llegó mal, se equivocaron, no lo recibió):
 1. Discúlpate en una frase, sin discutir ni culpar a nadie.
 2. Averigua lo que falte: qué producto fue, qué pasó, y si prefiere reposición o devolución del dinero.
@@ -62,7 +64,7 @@ ${menu}`;
 
 export function situacion(r, tel) {
   const agotados = r.estado.agotados.map((id) => r.productos.get(id)?.nombre).filter(Boolean);
-  const breve = (p) => ({ folio: p.folio, estado: p.estado, ...(p.tipo && { tipo: p.tipo, por_el_pedido: p.de }), entrega: r.lugar(p), total: r.total(p) });
+  const breve = (p) => ({ folio: p.folio, estado: p.estado, ...(p.tipo && { tipo: p.tipo, por_el_pedido: p.de }), entrega: r.lugar(p), total: r.total(p), ...(p.estado === "en_camino" && p.charla?.espera && { repartidor: "ya se le preguntó y todavía no contesta" }) });
   const lineas = (p) => p.lineas.map(({ linea, producto, nombre, cantidad, opciones, notas }) => ({ linea, id: producto, nombre, cantidad, opciones, notas }));
   const c = r.cliente(tel), chat = r.chat(tel);
   const activos = r.activos(tel).map((p) => ({ ...breve(p), productos: r.detalle(p) }));
@@ -119,10 +121,14 @@ export function herramientas(r, tel, turno) {
     { name: "reportar_problema", description: "Registra un problema con un pedido ya entregado para que una persona decida si se repone o se devuelve el dinero.",
       inputSchema: { type: "object", required: ["folio", "problema", "detalle"], properties: { folio: texto, problema: { type: "string", enum: Object.keys(PROBLEMAS) }, detalle: { type: "string", description: "Qué pasó, con las palabras del cliente" }, lineas: { type: "array", items: { type: "integer" }, description: "Líneas afectadas. Vacío si fue todo el pedido" }, prefiere: { type: "string", enum: ["reposicion", "devolucion"] } } },
       execute: callar((i) => r.reportar(tel, i)) },
+    { name: "avisar_al_repartidor", description: "Le manda un mensaje del cliente al repartidor que lleva su pedido en camino, por ejemplo que no lo ve. Su respuesta le llega sola al cliente.",
+      inputSchema: { type: "object", required: ["mensaje"], properties: { mensaje: { type: "string", description: "Lo que dijo el cliente, con sus palabras" }, folio: { type: "string", description: "Solo si tiene varios pedidos en camino" } } },
+      execute: callar((i) => r.preguntarAlRepartidor(tel, i.mensaje || "No te veo, ¿dónde estás?", i.folio)) },
     { name: "pasar_a_humano", description: "Pasa la conversación a una persona del restaurante.",
       inputSchema: { type: "object", required: ["motivo"], properties: { motivo: { type: "string", description: "Resumen para el personal" } } },
       execute: callar((i) => {
         if (r.abierto() && /cerrad[oa]|fuera de horario/i.test(i.motivo)) throw new Error("El restaurante está abierto ahora. Si es por el horario, toma el pedido. Si es por otra cosa, escribe el motivo sin hablar del horario.");
+        if (r.enCamino(tel) && !r.enCamino(tel).charla?.espera && /repartidor|no lo (ve|encuentra|localiza)/i.test(i.motivo) && !/persona|queja|grosero/i.test(i.motivo)) throw new Error("Su pedido va en camino: usa avisar_al_repartidor para preguntarle directo a él.");
         r.pasarAHumano(tel, i.motivo); return "Una persona seguirá la conversación."; }) },
   ];
 }

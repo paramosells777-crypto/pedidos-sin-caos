@@ -180,6 +180,47 @@ test("pedido a domicilio: pide la ubicación, cocina lo ve y el repartidor recib
   await s.tocar(REPA, s.botones(R).find((b) => /^salir/.test(b.id)).id); await s.espera(ANA, /Va hacia Roble 12/); await s.espera(R, /Vas a Roble 12/);
 });
 
+test("cliente y repartidor se hablan directo, sin pasar por cocina", async () => {
+  const s = await montar({ guion: (b) => {
+    const u = b.messages.at(-1).content;
+    if (!Array.isArray(u) && /no lo veo/.test(JSON.stringify(b.messages))) return { usar: [["pasar_a_humano", { motivo: "No encuentra al repartidor" }]] };
+    if (/usa avisar_al_repartidor/.test(JSON.stringify(u))) return { usar: [["avisar_al_repartidor", { mensaje: "no lo veo, estoy junto al puesto de flores" }]] };
+    return ordenar(b);
+  } }), R = "524779999999", BETO = "5214770000002", r = s.local.r;
+  const boton = (tel, re) => hasta(() => s.botones(tel).findLast((b) => re.test(b.id)), String(re)), dice = (body, extra) => s.avisar({ messages: [{ id: "r" + Math.random(), from: REPA, type: "text", text: { body }, ...extra }] });
+  await s.texto(REPA, "hola");
+  for (const t of [ANA, BETO]) { await s.texto(t, "x"); await s.espera(t, /Total/); await s.tocar(t, s.botones(t)[0].id); }
+  await hasta(() => r.estado.folio === 102);
+  for (const f of ["P-101", "P-102"]) { s.local.accion("aceptar", f); s.local.accion("listo", f); }
+  await s.tocar(REPA, (await boton(R, /^salir.*P-101,P-102/)).id); await s.tocar(REPA, (await boton(R, /^yacasi/)).id);
+  assert.deepEqual((await s.espera(ANA, /Ve saliendo/)).interactive.action.buttons.map((b) => b.reply.title), ["Ya voy", "No lo veo"]);
+
+  await s.tocar(ANA, "nolove|P-101"); await s.espera(R, /P-101 · Ana no te ve en Puerta 48\. ¿Dónde estás\?/); await s.espera(ANA, /Ya le avisé al repartidor/);
+  await s.tocar(ANA, "nolove|P-101"); await s.espera(ANA, /Ya le pregunté/); assert.equal(s.a(R).filter((m) => /no te ve/.test(s.textoDe(m))).length, 1, "no lo bombardea");
+  assert.equal(r.chat(ANA).humano, null); assert.doesNotMatch(s.local.vista().html, /Necesita a una persona|no contesta/);
+  await dice("estoy en la moto roja"); await s.espera(ANA, /El repartidor dice: “estoy en la moto roja”[\s\S]*¿Ya lo ves\?/); await s.espera(R, /Ya se lo pasé a Ana/);
+  assert.ok(!s.a(BETO).some((m) => /moto roja/.test(s.textoDe(m))));
+
+  await s.texto(BETO, "no lo veo, estoy junto al puesto de flores"); await s.espera(R, /P-102 · Ana te escribe: “no lo veo, estoy junto al puesto/); assert.equal(r.chat(BETO).humano, null);
+  await dice("ya te vi"); await s.espera(R, /¿Para quién es\?/); assert.ok(!s.a(ANA).some((m) => /ya te vi/.test(s.textoDe(m))));
+  await s.tocar(REPA, "para|P-102"); await s.espera(BETO, /“ya te vi”/);
+  const cita = r.estado.reparto[R].mensajes.find((m) => m.folio === "P-101").wa;
+  await dice("", { type: "location", text: undefined, location: { latitude: 21.1, longitude: -101.7 }, context: { id: cita } }); await s.espera(ANA, /está aquí: https:\S+21\.1,-101\.7/);
+  await dice("", { type: "audio", text: undefined }); await s.espera(R, /no se lo puedo pasar/);
+  await s.tocar(REPA, "aqui|P-101"); await s.espera(ANA, /ya está en Puerta 48/);
+  await s.tocar(ANA, "loveo|P-101"); await s.espera(R, /P-101 · Ana ya te vio/);
+
+  await s.tocar(BETO, "nolove|P-102"); await s.espera(R, /P-102 · Ana no te ve/); r.estado.pedidos[1].charla.espera -= 4 * 60e3;
+  assert.match(s.local.vista().html, /El repartidor no contesta[\s\S]*P-102/); assert.ok(s.local.vista().pendientes.includes("rP-102"));
+  await s.tocar(REPA, "llegando|P-102"); await s.espera(BETO, /ya va llegando/); assert.doesNotMatch(s.local.vista().html, /no contesta/);
+  await s.tocar(REPA, "entregado|P-101"); await s.espera(ANA, /Buen provecho/);
+  const n = s.a(R).length; await dice("pendientes"); await hasta(() => s.a(R).length > n); assert.ok(!s.a(BETO).some((m) => /“pendientes”/.test(s.textoDe(m))));
+  await s.tocar(REPA, "aqui|P-101"); await s.espera(R, /ya no va en camino/);
+  await s.tocar(REPA, "entregado|P-102"); await s.espera(BETO, /Buen provecho/); await hasta(() => r.estado.reparto[R].mensajes.every((m) => m.wa));
+  r.olvidar(BETO); assert.doesNotMatch(JSON.stringify(r.estado.reparto), /puesto de flores/); assert.ok(r.estado.reparto[R].mensajes.length);
+  for (const m of s.enviados) for (const b of m.interactive?.action.buttons ?? []) assert.ok(b.reply.title.length <= 20);
+});
+
 test("el menú sale como imágenes y se sube una sola vez", async () => {
   const s = await montar({ guion: (b) => Array.isArray(b.messages.at(-1).content) ? { texto: "OK" } : { usar: [["enviar_menu", {}]] } });
   await s.texto(ANA, "hola"); await s.espera(ANA, /Este es el menú/);

@@ -16,7 +16,7 @@ export const privacidad = (c) => `<!DOCTYPE html><html lang="es"><head><meta cha
 <ul><li>Tomar, preparar, entregar y cobrar tu pedido, y avisarte cómo va.</li><li>Resolver reclamos y devoluciones.</li><li>Reconocerte cuando vuelves a escribir y detectar pedidos falsos.</li></ul>
 <p>No los vendemos ni los usamos para mandarte publicidad.</p>
 <h3>Quién más los recibe</h3>
-<ul><li>WhatsApp (Meta), que lleva los mensajes.</li><li>Anthropic, la empresa del asistente de inteligencia artificial que lee la conversación para contestarte.</li><li>El servicio de internet donde funciona este sistema.</li><li>El repartidor, que ve tu nombre, la puerta o tu dirección y ubicación, y tu pedido.</li></ul>
+<ul><li>WhatsApp (Meta), que lleva los mensajes.</li><li>Anthropic, la empresa del asistente de inteligencia artificial que lee la conversación para contestarte.</li><li>El servicio de internet donde funciona este sistema.</li><li>El repartidor, que ve tu nombre, la puerta o tu dirección y ubicación, tu pedido y los mensajes que le mandes por aquí.</li></ul>
 <h3 id="borrar">Cómo borrar, ver o corregir tus datos</h3>
 <p>Escribe “quiero borrar mis datos” al mismo WhatsApp donde haces tus pedidos. Te contesta una persona del restaurante y te confirma por ahí. De la misma forma puedes pedir verlos, corregirlos o que dejemos de usarlos.</p>
 <p>Borramos tu número, tu nombre, tus señas, tu dirección, tu ubicación y toda la conversación. De tus pedidos solo quedan los productos, los importes, la puerta (o que fue a domicilio) y la hora, sin nada que diga que son tuyos. Si tienes un pedido en camino, lo hacemos en cuanto lo recibas.</p>

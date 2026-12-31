@@ -22,6 +22,7 @@ function ofrecer(r, tel, punto, todos) {
 }
 function enPuerta(r, tel, p) {
   enviar(r, tel, `${quien(p)}\n${cobro(r, p)}`, [[`entregado|${p.folio}`, "Entregado"], p.buscado ? [`norecogido|${p.folio}`, "No se presentó"] : [`nosale|${p.folio}`, "No sale, avisarle"]]);
+  r.estado.reparto[tel].mensajes.at(-1).folio = p.folio; // para saber de quién habla si responde citando este mensaje
 }
 
 // Avisa de pedidos listos que todavía no se han ofrecido a nadie.
@@ -45,13 +46,33 @@ function panorama(r, tel) {
     algo = true; ofrecer(r, tel, punto, pedidos);
     for (const p of pedidos) p.ofrecido = true;
   }
-  if (!algo) enviar(r, tel, "Turno iniciado. No hay pedidos listos; te aviso aquí en cuanto haya. Escribe cualquier cosa para ver tus pendientes.");
+  if (!algo) enviar(r, tel, "Turno iniciado. No hay pedidos listos; te aviso aquí en cuanto haya. Escribe “pendientes” para ver tus pendientes.");
 }
 
-export function recibirDeRepartidor(r, tel, { boton }) {
+// Lo que escribe el repartidor se le pasa al cliente con quien está hablando. Regresa false si no hay a quién pasárselo.
+const CHARLA = 15 * 60e3;
+const dicho = ({ texto, ubicacion: u }) => u ? `El repartidor está aquí: ${mapa({ lat: u.latitude, lng: u.longitude })}` : `El repartidor dice: “${texto.slice(0, 600)}”`;
+function pasarAlCliente(r, tel, { texto, ubicacion, cita, tipo }) {
+  const yo = r.estado.reparto[tel], mios = r.estado.pedidos.filter((p) => p.estado === "en_camino" && p.repartidor === tel);
+  const abiertas = mios.filter((p) => p.charla && (p.charla.espera || Date.now() - p.charla.hora < CHARLA)).sort((a, b) => b.charla.hora - a.charla.hora);
+  const folio = cita && yo.mensajes.find((m) => m.wa === cita)?.folio, citado = folio && mios.find((p) => p.folio === folio);
+  if (!citado && !abiertas.length) return false;
+  if (!ubicacion && !texto) {
+    if (!["audio", "image", "video"].includes(tipo)) return false;
+    enviar(r, tel, "Eso no se lo puedo pasar al cliente. Escríbelo o manda tu ubicación.");
+    return true;
+  }
+  if (!citado && /^\W*(hola|pendientes?)\W*$/i.test(texto ?? "")) return false;
+  const p = citado || (abiertas.length === 1 && abiertas[0]), mensaje = dicho({ texto, ubicacion });
+  if (p) { r.contestarAlCliente(p, mensaje); enviar(r, tel, `Ya se lo pasé a ${p.nombre}.`); }
+  else { yo.porDecir = mensaje; enviar(r, tel, "¿Para quién es?", abiertas.slice(0, 3).map((q) => [`para|${q.folio}`, `${q.folio} ${q.nombre}`])); }
+  return true;
+}
+
+export function recibirDeRepartidor(r, tel, { boton, ...mensaje }) {
   const yo = (r.estado.reparto[tel] ??= { mensajes: [] });
   yo.ultimo = Date.now();
-  if (!boton) return panorama(r, tel);
+  if (!boton) return pasarAlCliente(r, tel, mensaje) || panorama(r, tel);
   const [accion, x, lista = ""] = boton.split("|"), folios = lista.split(",");
   const mio = (folio) => { const p = r.estado.pedidos.find((q) => q.folio === folio); if (p?.repartidor !== tel) throw new Error("Ese pedido no va contigo."); return p; };
   try {
@@ -73,6 +94,14 @@ export function recibirDeRepartidor(r, tel, { boton }) {
       if (accion === "entregado") r.entregado(x); else r.noRecogido(x);
       const quedan = r.estado.pedidos.filter((q) => q.estado === "en_camino" && q.repartidor === tel);
       enviar(r, tel, `${p.folio} ${accion === "entregado" ? "entregado" : "regresa al restaurante"}. ${quedan.length ? `Te falta: ${quedan.map((q) => q.folio).join(", ")}.` : "Terminaste este viaje."}`);
+    } else if (accion === "aqui" || accion === "llegando" || accion === "para") {
+      const p = mio(x);
+      if (p.estado !== "en_camino") throw new Error("Ese pedido ya no va en camino.");
+      if (accion === "para" && !yo.porDecir) throw new Error("Ese mensaje ya se lo pasé.");
+      r.contestarAlCliente(p, accion === "para" ? yo.porDecir : accion === "aqui" ? `El repartidor dice que ya está en ${r.lugar(p)}.` : `El repartidor dice que ya va llegando a ${r.lugar(p)}.`);
+      if (accion === "para") delete yo.porDecir;
+      enviar(r, tel, `Ya le avisé a ${p.nombre}.`);
+      if (accion === "aqui" && p.avisado) enPuerta(r, tel, p);
     } else throw new Error("Botón desconocido.");
-  } catch (e) { enviar(r, tel, e.message + " Escribe cualquier cosa para ver tus pendientes."); }
+  } catch (e) { enviar(r, tel, e.message + " Escribe “pendientes” para ver tus pendientes."); }
 }
